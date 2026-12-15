@@ -1,3 +1,5 @@
+import { useAppearance } from '../components/Appearance';
+import { Welcome, Snapshot, PendingTable } from '../components/ModernDashboard';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
@@ -88,6 +90,7 @@ function dayBounds() {
 
 export default function Dashboard() {
   const { user } = useAuth();
+  const { modern } = useAppearance();
   const role = user!.role;
   const isDirector = role === 'DIRECTOR';
   const submitted = useCount('SUBMITTED', isDirector);
@@ -99,7 +102,7 @@ export default function Dashboard() {
   if (role === 'GYM_TRAINER') {
     return (
       <>
-        <PageHeader title={`Welcome, ${firstName}`}><Link to="/gym"><Button>Find an athlete</Button></Link></PageHeader>
+        {modern ? <Welcome user={user!}/> : <PageHeader title={`Welcome, ${firstName}`}><Link to="/gym"><Button>Find an athlete</Button></Link></PageHeader>}
         <TodaysGym />
       </>
     );
@@ -107,11 +110,13 @@ export default function Dashboard() {
 
   return (
     <>
-      <PageHeader title={`Welcome, ${firstName}`}>
+      {modern ? <Welcome user={user!} pending={submitted.data}/> : <PageHeader title={`Welcome, ${firstName}`}>
         {role === 'STUDENT' && <Link to="/applications/new"><Button>New application</Button></Link>}
-      </PageHeader>
+      </PageHeader>}
 
-      {(isDirector || role === 'HOD') && <Overview />}
+      {modern && (isDirector || role === 'HOD') && <Snapshot />}
+      {modern && isDirector && <PendingTable />}
+      {!modern && (isDirector || role === 'HOD') && <Overview />}
 
       {isDirector && (
         <>
@@ -124,9 +129,14 @@ export default function Dashboard() {
               { label: 'Approved', value: approved.data, to: '/applications?status=APPROVED' },
             ]}
           />
-          <Recent title="Waiting for your decision" query={{ status: 'SUBMITTED', pageSize: 5 }} />
+          {!modern && <Recent title="Waiting for your decision" query={{ status: 'SUBMITTED', pageSize: 5 }} />}
         </>
       )}
+
+      {modern && (isDirector || role === 'HOD') && <details className="panel breakdown" open={!isDirector}>
+        <summary>Department overview and attendance details</summary>
+        <Overview />
+      </details>}
 
       {role === 'COACH' && (
         <Sessions title="Today’s sessions" query={{ ...dayBounds(), order: 'asc', pageSize: 10 }} empty="No sessions are scheduled for today." link="/sports" />

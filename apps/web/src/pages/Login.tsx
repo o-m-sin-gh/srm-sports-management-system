@@ -1,9 +1,13 @@
+import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail } from 'lucide-react';
+import { Lanes, ThemeSwitch, useAppearance } from '../components/Appearance';
 import { useState, type FormEvent } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { Button, ErrorNote, Field, inputCls } from '../components/ui';
 
 export default function Login() {
+  const { modern } = useAppearance();
+  const [visible, setVisible] = useState(false);
   const { user, signIn } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -18,6 +22,31 @@ export default function Login() {
     setError(null);
     try { await signIn(email, password); } catch (err) { setError(err); } finally { setBusy(false); }
   }
+
+  if (modern) return <main className="login-screen">
+    <section className="login-poster" aria-label="SRM Sports">
+      <div className="wordmark"><i aria-hidden="true" />SRM Sports</div>
+      <div className="campaign">One campus.<br/>One team<span>.</span></div>
+      <p>Directorate of Sports &nbsp; / &nbsp; SRM IST</p>
+      <Lanes />
+    </section>
+    <section className="login-panel">
+      <form onSubmit={submit}>
+        <div className="seals"><img src="/srm-ist.png" alt="SRM IST" /><i/><img src="/srm-sports.png" alt="Directorate of Sports" /></div>
+        <h1>Welcome back</h1>
+        <p>Sign in to your SRM Sports account.</p>
+        {error ? <ErrorNote error={error} /> : null}
+        <label htmlFor="email">Email address</label>
+        <div className="login-input"><Mail/><input id="email" type="email" autoComplete="username" required placeholder="Enter your email" value={email} onChange={e=>setEmail(e.target.value)} /></div>
+        <label htmlFor="password">Password</label>
+        <div className="login-input"><LockKeyhole/><input id="password" type={visible ? 'text' : 'password'} autoComplete="current-password" required placeholder="••••••••" value={password} onChange={e=>setPassword(e.target.value)} />
+          <button type="button" aria-label={visible ? 'Hide password' : 'Show password'} onClick={()=>setVisible(!visible)}>{visible ? <EyeOff/> : <Eye/>}</button>
+        </div>
+        <button className="sign-in" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'} <ArrowRight size={21}/></button>
+        <footer>SRM IST &nbsp; • &nbsp; Kattankulathur<br/><ThemeSwitch/></footer>
+      </form>
+    </section>
+  </main>;
 
   return (
     <div className="grid min-h-screen md:grid-cols-[1fr_minmax(420px,520px)]">
@@ -47,6 +76,7 @@ export default function Login() {
             <input className={inputCls} type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
           </Field>
           <Button type="submit" disabled={busy} className="w-full">{busy ? 'Signing in…' : 'Sign in'}</Button>
+          <ThemeSwitch />
           {import.meta.env.DEV && (
             <p className="text-xs text-muted">Development: seeded accounts such as student1@srmsports.test and director@srmsports.test.</p>
           )}

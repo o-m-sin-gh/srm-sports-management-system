@@ -1,3 +1,7 @@
+import { Lanes, ThemeSwitch, useAppearance } from './Appearance';
+import { Link, useLocation } from 'react-router-dom';
+import { ChevronDown } from 'lucide-react';
+import type { Overview } from '../lib/types';
 import { useQuery } from '@tanstack/react-query';
 import { BarChart3, Bell, Dumbbell, FileSpreadsheet, FileText, LayoutDashboard, Library, Images, LogOut, Medal, Menu, Trophy, X } from 'lucide-react';
 import { useState } from 'react';
@@ -20,6 +24,14 @@ export default function Layout() {
   const { user, signOut } = useAuth();
   const [open, setOpen] = useState(false);
   const unread = useUnread();
+  const { modern } = useAppearance();
+  const { pathname } = useLocation();
+  const overview = useQuery({
+    queryKey: ['overview'], queryFn: () => api<Overview>('/dashboard/overview'),
+    enabled: modern && (user?.role === 'DIRECTOR' || user?.role === 'HOD'),
+    refetchInterval: 120000,
+  });
+  const pending = user?.role === 'DIRECTOR' ? overview.data?.applications?.pending : 0;
 
   if (!user) return null;
   const nav = [
@@ -37,8 +49,15 @@ export default function Layout() {
     { to: '/notifications', label: 'Notifications', icon: Bell, end: false, show: true },
   ].filter((n) => n.show);
 
+  if (modern) {
+    const order = ['/', '/applications', '/my-sports', '/sports', '/competitions', '/gallery', '/my-gym', '/gym', '/gym/exercises', '/reports', '/intelligence', '/notifications'];
+    nav.sort((a,b) => order.indexOf(a.to) - order.indexOf(b.to));
+  }
+  const title = pathname === '/' ? (user.role === 'DIRECTOR' ? 'Director' : ROLE_LABEL[user.role]) + ' dashboard'
+    : [...nav].reverse().find(n => pathname === n.to || pathname.startsWith(n.to + '/'))?.label ?? 'SRM Sports';
+
   return (
-    <div className="min-h-screen md:grid md:grid-cols-[248px_1fr]">
+    <div className="portal min-h-screen md:grid md:grid-cols-[248px_1fr]">
       <header className="flex items-center justify-between bg-pitch px-4 py-3 text-white md:hidden">
         <span className="flex items-center gap-3 font-display text-xl font-semibold"><img src="/srm-sports.png" alt="" className="size-10 rounded-full" />SRM Sports</span>
         <button aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} onClick={() => setOpen(!open)} className="rounded p-1 hover:bg-white/10">
@@ -46,8 +65,8 @@ export default function Layout() {
         </button>
       </header>
 
-      <aside className={cx('flex-col bg-pitch text-white md:sticky md:top-0 md:flex md:h-screen', open ? 'flex' : 'hidden')}>
-        <div className="hidden px-4 py-5 text-center md:block">
+      <aside className={cx('side flex-col bg-pitch text-white md:sticky md:top-0 md:flex md:h-screen', open ? 'flex' : 'hidden')}>
+        <div className="mast hidden px-4 py-5 text-center md:block">
           <img src="/srm-sports.png" alt="Directorate of Sports, SRM IST" className="mx-auto mb-3 size-20 rounded-full" />
           <p className="font-display text-3xl font-semibold leading-none">SRM Sports</p>
           <p className="mt-1 text-xs text-white/70">Department of Sports, Kattankulathur</p>
@@ -64,14 +83,17 @@ export default function Layout() {
               }
             >
               <Icon size={18} />
-              <span className="flex-1">{label}</span>
+              <span className="flex-1">{modern && to === '/intelligence' ? 'Intelligence' : label}</span>
+              {modern && to === '/applications' && !!pending && <span className="rounded-full bg-whistle px-2 py-0.5 text-xs font-bold text-ink">{pending}</span>}
               {to === '/notifications' && unread > 0 && (
                 <span className="rounded-full bg-whistle px-2 py-0.5 text-xs font-bold text-ink" aria-label={`${unread} unread`}>{unread}</span>
               )}
             </NavLink>
           ))}
         </nav>
-        <div className="border-t border-white/15 px-6 py-4">
+        {modern && <Lanes/>}
+        <div className="side-bottom border-t border-white/15 px-6 py-4">
+          <div className="mb-2"><ThemeSwitch /></div>
           <p className="truncate text-sm font-semibold">{user.fullName}</p>
           <p className="mb-3 text-xs text-white/70">{ROLE_LABEL[user.role]}</p>
           <button onClick={() => void signOut()} className="flex items-center gap-2 text-sm text-white/80 hover:text-white">
@@ -80,9 +102,23 @@ export default function Layout() {
         </div>
       </aside>
 
-      <main className="mx-auto w-full max-w-5xl px-4 py-8 md:px-10">
-        <Outlet />
-      </main>
+      <div className="min-w-0">
+        {modern && <header className="portal-bar">
+          <strong>{title}</strong>
+          {overview.data?.year && <span className="year">{overview.data.year.label}</span>}
+          <Link to="/notifications" aria-label={'Notifications, '+unread+' unread'} className="alert-link"><Bell size={21}/>{unread > 0 && <i/>}</Link>
+          <details key={pathname}>
+            <summary><span className="avatar">{user.fullName.split(' ').slice(0,2).map(n=>n[0]).join('').toUpperCase()}</span>
+              <span className="hidden lg:inline">{ROLE_LABEL[user.role]}</span><ChevronDown size={16}/></summary>
+            <div className="profile-menu"><b>{user.fullName}</b><small>{user.email}</small><ThemeSwitch/>
+              <button onClick={()=>void signOut()}>Sign out</button>
+            </div>
+          </details>
+        </header>}
+        <main className="mx-auto w-full max-w-5xl px-4 py-8 md:px-10">
+          <Outlet />
+        </main>
+      </div>
     </div>
   );
 }
