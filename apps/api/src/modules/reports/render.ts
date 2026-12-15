@@ -1,3 +1,4 @@
+import { drawSeals } from '../../lib/branding';
 import ExcelJS from 'exceljs';
 import PDFDocument from 'pdfkit';
 import { csvCell } from '../../lib/csv';
@@ -84,7 +85,13 @@ function renderPdf(def: ReportDef, meta: Meta): Promise<Rendered> {
     const totalWeight = def.columns.reduce((s, c) => s + (c.weight ?? 1), 0);
     const cols = def.columns.map((c) => ({ ...c, w: (width * (c.weight ?? 1)) / totalWeight }));
 
-    doc.font('Helvetica-Bold').fontSize(10).fillColor('#0054A6').text('SRM Institute of Science and Technology, Kattankulathur  |  Department of Sports');
+    drawSeals(doc, 44);
+    const heading = { width: width - 104, align: 'center' as const };
+    doc.font('Helvetica-Bold').fontSize(12).fillColor('#0054A6')
+      .text('SRM Institute of Science and Technology', left + 52, top + 7, heading);
+    doc.fontSize(10).text('Department of Sports, Kattankulathur', heading);
+    doc.x = left;
+    doc.y = top + 50;
     doc.moveDown(0.4).font('Helvetica-Bold').fontSize(16).fillColor('#102443').text(def.title);
     doc.font('Helvetica').fontSize(9).fillColor('#555555');
     for (const s of def.subtitle) doc.text(s);

@@ -33,6 +33,11 @@ export default function Login() {
 
       <section className="flex items-center px-6 py-12 md:px-14">
         <form onSubmit={submit} className="w-full space-y-5">
+          <div className="flex items-center gap-5">
+            <img src="/srm-ist.png" alt="SRM Institute of Science and Technology" className="size-20 rounded-full md:size-24" />
+            <span className="h-14 w-px bg-line" aria-hidden="true" />
+            <img src="/srm-sports.png" alt="Directorate of Sports, SRM IST" className="size-20 rounded-full md:size-24" />
+          </div>
           <h2 className="text-3xl">Sign in</h2>
           {error ? <ErrorNote error={error} /> : null}
           <Field label="Email">

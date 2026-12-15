@@ -1,3 +1,4 @@
+import { drawSeals } from './branding';
 import PDFDocument from 'pdfkit';
 
 export interface ApprovalPdfData {
@@ -25,6 +26,7 @@ export function generateApprovalPdf(d: ApprovalPdfData): Promise<Buffer> {
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
 
+    drawSeals(doc, 48);
     doc.font('Helvetica-Bold').fontSize(15).text('SRM Institute of Science and Technology', { align: 'center' });
     doc.font('Helvetica').fontSize(11).text('Kattankulathur Campus', { align: 'center' });
     doc.font('Helvetica-Bold').fontSize(13).text('Department of Sports', { align: 'center' });

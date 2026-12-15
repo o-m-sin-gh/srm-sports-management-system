@@ -40,18 +40,19 @@ export default function Layout() {
   return (
     <div className="min-h-screen md:grid md:grid-cols-[248px_1fr]">
       <header className="flex items-center justify-between bg-pitch px-4 py-3 text-white md:hidden">
-        <span className="font-display text-xl font-semibold">SRM Sports</span>
+        <span className="flex items-center gap-3 font-display text-xl font-semibold"><img src="/srm-sports.png" alt="" className="size-10 rounded-full" />SRM Sports</span>
         <button aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} onClick={() => setOpen(!open)} className="rounded p-1 hover:bg-white/10">
           {open ? <X size={22} /> : <Menu size={22} />}
         </button>
       </header>
 
       <aside className={cx('flex-col bg-pitch text-white md:sticky md:top-0 md:flex md:h-screen', open ? 'flex' : 'hidden')}>
-        <div className="hidden px-6 pb-6 pt-8 md:block">
+        <div className="hidden px-4 py-5 text-center md:block">
+          <img src="/srm-sports.png" alt="Directorate of Sports, SRM IST" className="mx-auto mb-3 size-20 rounded-full" />
           <p className="font-display text-3xl font-semibold leading-none">SRM Sports</p>
           <p className="mt-1 text-xs text-white/70">Department of Sports, Kattankulathur</p>
         </div>
-        <nav className="flex-1 px-3 py-2" aria-label="Main">
+        <nav className="flex-1 px-3 py-2 md:overflow-y-auto" aria-label="Main">
           {nav.map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
