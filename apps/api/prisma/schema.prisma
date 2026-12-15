@@ -1,0 +1,559 @@
+// SRM SPORTS - core data model (PostgreSQL + Prisma)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────── Enums ─────────────
+
+enum Role {
+  STUDENT
+  COACH
+  GYM_TRAINER
+  HOD
+  DIRECTOR
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  INACTIVE
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  PAUSED
+  WITHDRAWN
+}
+
+enum SessionType {
+  PRACTICE
+  FITNESS
+  MATCH_PREP
+  TRIAL
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  EXCUSED
+}
+
+enum CompetitionLevel {
+  INTRA_UNIVERSITY
+  INTER_UNIVERSITY
+  STATE
+  NATIONAL
+  INTERNATIONAL
+}
+
+enum CompetitionStatus {
+  PLANNED
+  REGISTRATION_OPEN
+  ONGOING
+  COMPLETED
+  CANCELLED
+}
+
+enum Medal {
+  GOLD
+  SILVER
+  BRONZE
+  NONE
+}
+
+enum FixtureStatus {
+  SCHEDULED
+  LIVE
+  COMPLETED
+  POSTPONED
+  CANCELLED
+}
+
+enum ApplicationType {
+  MEDICAL_LEAVE
+  ON_DUTY
+  HOLIDAY
+  OTHER
+}
+
+// Workflow: SUBMITTED -> UNDER_REVIEW -> one of the terminal/decision states
+enum ApplicationStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  APPROVED
+  DECLINED
+  MEETING_REQUESTED
+  CUSTOM_RESPONSE
+  WITHDRAWN
+}
+
+enum DirectorAction {
+  APPROVE
+  DECLINE
+  CALL_FOR_MEETING
+  CUSTOM_RESPONSE
+}
+
+enum NotificationType {
+  APPLICATION_UPDATE
+  TRAINING_SCHEDULE
+  COMPETITION
+  RESULT
+  SYSTEM
+}
+
+// ───────────── Identity & access ─────────────
+
+model User {
+  id           String     @id @default(uuid())
+  email        String     @unique
+  passwordHash String
+  fullName     String
+  phone        String?
+  role         Role
+  status       UserStatus @default(ACTIVE)
+  mfaSecret    String?
+  lastLoginAt  DateTime?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  student      StudentProfile?
+  staff        StaffProfile?
+  refreshTokens RefreshToken[]
+  notifications Notification[]
+  auditLogs    AuditLog[]
+
+  @@index([role, status])
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model StudentProfile {
+  id           String  @id @default(uuid())
+  userId       String  @unique
+  registerNo   String  @unique
+  program      String
+  department   String
+  yearOfStudy  Int
+  gender       String?
+  dateOfBirth  DateTime?
+  bloodGroup   String?
+  user         User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  enrollments  SportEnrollment[]
+  attendance   AttendanceRecord[]
+  gymSessions  GymSession[]
+  workoutPlans WorkoutPlan[]
+  entries      CompetitionEntry[]
+  applications Application[]
+  achievements Achievement[]
+}
+
+model StaffProfile {
+  id         String @id @default(uuid())
+  userId     String @unique
+  employeeId String @unique
+  designation String?
+  user       User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  coachAssignments CoachAssignment[]
+  hodScopes        HodScope[]
+  trainingSessions TrainingSession[]
+  workoutPlans     WorkoutPlan[]
+  exercises        Exercise[]
+}
+
+// ───────────── Academic year & sports ─────────────
+
+model AcademicYear {
+  id        String   @id @default(uuid())
+  label     String   @unique // e.g. "2026-27"
+  startDate DateTime
+  endDate   DateTime
+  isCurrent Boolean  @default(false)
+
+  enrollments  SportEnrollment[]
+  competitions Competition[]
+}
+
+model Sport {
+  id        String  @id @default(uuid())
+  name      String  @unique
+  category  String? // Team / Individual / Track & Field
+  isActive  Boolean @default(true)
+
+  enrollments  SportEnrollment[]
+  coaches      CoachAssignment[]
+  hodScopes    HodScope[]
+  sessions     TrainingSession[]
+  competitions Competition[]
+}
+
+// HOD organisational scope: which sports an HOD oversees
+model HodScope {
+  id      String @id @default(uuid())
+  hodId   String
+  sportId String
+  hod     StaffProfile @relation(fields: [hodId], references: [id], onDelete: Cascade)
+  sport   Sport        @relation(fields: [sportId], references: [id], onDelete: Cascade)
+
+  @@unique([hodId, sportId])
+}
+
+model CoachAssignment {
+  id      String @id @default(uuid())
+  coachId String
+  sportId String
+  coach   StaffProfile @relation(fields: [coachId], references: [id], onDelete: Cascade)
+  sport   Sport        @relation(fields: [sportId], references: [id], onDelete: Cascade)
+
+  @@unique([coachId, sportId])
+}
+
+model SportEnrollment {
+  id             String           @id @default(uuid())
+  studentId      String
+  sportId        String
+  academicYearId String
+  status         EnrollmentStatus @default(ACTIVE)
+  position       String?
+  enrolledAt     DateTime         @default(now())
+
+  student      StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  sport        Sport          @relation(fields: [sportId], references: [id])
+  academicYear AcademicYear   @relation(fields: [academicYearId], references: [id])
+
+  @@unique([studentId, sportId, academicYearId])
+  @@index([sportId, academicYearId])
+}
+
+// ───────────── Training & attendance ─────────────
+
+model TrainingSession {
+  id        String      @id @default(uuid())
+  sportId   String
+  coachId   String
+  type      SessionType @default(PRACTICE)
+  title     String
+  venue     String?
+  startsAt  DateTime
+  endsAt    DateTime
+  plan      String?     // drills / focus areas
+  notes     String?
+  createdAt DateTime    @default(now())
+
+  sport      Sport        @relation(fields: [sportId], references: [id])
+  coach      StaffProfile @relation(fields: [coachId], references: [id])
+  attendance AttendanceRecord[]
+
+  @@index([sportId, startsAt])
+}
+
+model AttendanceRecord {
+  id         String           @id @default(uuid())
+  sessionId  String
+  studentId  String
+  status     AttendanceStatus
+  remarks    String?
+  markedById String
+  markedAt   DateTime         @default(now())
+
+  session TrainingSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  student StudentProfile  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, studentId])
+  @@index([studentId])
+}
+
+// ───────────── Gym & strength ─────────────
+
+model Exercise {
+  id          String  @id @default(uuid())
+  name        String
+  muscleGroup String?
+  equipment   String?
+  // Which metrics this exercise records (weight, reps, duration, distance)
+  tracksWeight   Boolean @default(true)
+  tracksReps     Boolean @default(true)
+  tracksDuration Boolean @default(false)
+  tracksDistance Boolean @default(false)
+  createdById String
+  // Logged sets reference exercises, so retired exercises are archived rather than deleted
+  isArchived  Boolean @default(false)
+  createdBy   StaffProfile @relation(fields: [createdById], references: [id])
+
+  planItems WorkoutPlanItem[]
+  setLogs   GymSetLog[]
+
+  @@unique([name, createdById])
+}
+
+model WorkoutPlan {
+  id        String   @id @default(uuid())
+  studentId String
+  trainerId String
+  title     String
+  goal      String?
+  startDate DateTime
+  endDate   DateTime?
+  createdAt DateTime @default(now())
+
+  student StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  trainer StaffProfile   @relation(fields: [trainerId], references: [id])
+  items   WorkoutPlanItem[]
+  sessions GymSession[]
+}
+
+model WorkoutPlanItem {
+  id          String  @id @default(uuid())
+  planId      String
+  exerciseId  String
+  dayOfWeek   Int?    // 0-6
+  targetSets  Int?
+  targetReps  Int?
+  targetWeight Decimal? @db.Decimal(6, 2)
+  restSeconds Int?
+  orderIndex  Int     @default(0)
+
+  plan     WorkoutPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  exercise Exercise    @relation(fields: [exerciseId], references: [id])
+}
+
+model GymSession {
+  id          String   @id @default(uuid())
+  studentId   String
+  planId      String?
+  scheduledAt DateTime
+  completedAt DateTime?
+  durationMin Int?
+  notes       String?
+  recordedById String? // user who last logged sets
+
+  student StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  plan    WorkoutPlan?   @relation(fields: [planId], references: [id])
+  sets    GymSetLog[]
+
+  @@index([studentId, scheduledAt])
+}
+
+model GymSetLog {
+  id         String   @id @default(uuid())
+  sessionId  String
+  exerciseId String
+  setNumber  Int
+  reps       Int?
+  weightKg   Decimal? @db.Decimal(6, 2)
+  durationSec Int?
+  distanceM  Decimal? @db.Decimal(8, 2)
+
+  session  GymSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  exercise Exercise   @relation(fields: [exerciseId], references: [id])
+
+  @@index([exerciseId])
+}
+
+// ───────────── Competition intelligence ─────────────
+
+model Competition {
+  id             String            @id @default(uuid())
+  name           String
+  sportId        String
+  academicYearId String
+  level          CompetitionLevel
+  host           String?
+  venue          String?
+  city           String?
+  startDate      DateTime
+  endDate        DateTime
+  status         CompetitionStatus @default(PLANNED)
+  createdById    String
+  createdAt      DateTime          @default(now())
+
+  sport        Sport        @relation(fields: [sportId], references: [id])
+  academicYear AcademicYear @relation(fields: [academicYearId], references: [id])
+  entries      CompetitionEntry[]
+  fixtures     Fixture[]
+  photos CompetitionPhoto[]
+  applications Application[]
+
+  @@index([sportId, academicYearId, level])
+}
+
+model CompetitionEntry {
+  id            String   @id @default(uuid())
+  competitionId String
+  studentId     String
+  // "" means none. Non-null so the unique constraint below actually prevents duplicate entries.
+  eventName     String   @default("") // e.g. "100m", "Singles"
+  teamName      String   @default("") // set for team events; members share one medal
+
+  competition Competition    @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+  student     StudentProfile @relation(fields: [studentId], references: [id])
+  result      Result?
+
+  @@unique([competitionId, studentId, eventName])
+  @@index([studentId])
+}
+
+model Fixture {
+  id            String        @id @default(uuid())
+  competitionId String
+  round         String?
+  opponent      String?
+  venue         String?
+  scheduledAt   DateTime
+  status        FixtureStatus @default(SCHEDULED)
+  ourScore      String?
+  opponentScore String?
+  outcome       String?       // WON / LOST / DRAW
+
+  competition Competition @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+
+  @@index([competitionId, scheduledAt])
+}
+
+model Result {
+  id           String   @id @default(uuid())
+  entryId      String   @unique
+  rank         Int?
+  medal        Medal    @default(NONE)
+  score        String?  // time / points / distance
+  remarks      String?
+  submittedById String
+  submittedAt  DateTime @default(now())
+  verifiedById String?  // Director/HOD verification
+  verifiedAt   DateTime?
+
+  entry CompetitionEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+
+  @@index([medal])
+}
+
+model Achievement {
+  id          String   @id @default(uuid())
+  studentId   String
+  title       String
+  description String?
+  achievedOn  DateTime
+  resultId    String?  // optional link to competition result
+
+  student StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId])
+}
+
+// ───────────── Applications & approvals ─────────────
+
+model Application {
+  competitionId String?
+  competition Competition? @relation(fields: [competitionId], references: [id])
+  batchId String?
+  @@index([competitionId, batchId])
+  id          String            @id @default(uuid())
+  referenceNo String            @unique // e.g. SRMS-2026-000123
+  studentId   String
+  type        ApplicationType
+  subject     String
+  reason      String
+  fromDate    DateTime
+  toDate      DateTime
+  status      ApplicationStatus @default(SUBMITTED)
+  submittedAt DateTime          @default(now())
+  decidedAt   DateTime?
+  approvalPdfKey String?        // storage key of generated approval document
+
+  student   StudentProfile @relation(fields: [studentId], references: [id])
+  documents ApplicationDocument[]
+  actions   ApplicationAction[]
+
+  @@index([status, submittedAt])
+  @@index([studentId])
+}
+
+model ApplicationDocument {
+  id            String   @id @default(uuid())
+  applicationId String
+  storageKey    String
+  fileName      String
+  mimeType      String
+  sizeBytes     Int
+  uploadedAt    DateTime @default(now())
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+}
+
+// Immutable decision history
+model ApplicationAction {
+  id            String         @id @default(uuid())
+  applicationId String
+  actorId       String
+  action        DirectorAction
+  message       String?        // required for CUSTOM_RESPONSE / CALL_FOR_MEETING
+  meetingAt     DateTime?
+  createdAt     DateTime       @default(now())
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId, createdAt])
+}
+
+// ───────────── Platform ─────────────
+
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String
+  type      NotificationType
+  title     String
+  body      String
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String?
+  action     String   // e.g. "application.approve", "user.login"
+  entityType String?
+  entityId   String?
+  metadata   Json?
+  ip         String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId, createdAt])
+  @@index([entityType, entityId])
+}
+
+model CompetitionPhoto {
+  id String @id @default(uuid())
+  competitionId String
+  competition Competition @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+  storageKey String @unique
+  uploadedById String
+  createdAt DateTime @default(now())
+  @@index([competitionId, createdAt])
+}

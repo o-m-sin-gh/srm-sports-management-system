@@ -1,0 +1,52 @@
+import { useState, type FormEvent } from 'react';
+import { Navigate } from 'react-router-dom';
+import { useAuth } from '../auth/AuthContext';
+import { Button, ErrorNote, Field, inputCls } from '../components/ui';
+
+export default function Login() {
+  const { user, signIn } = useAuth();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+
+  if (user) return <Navigate to="/" replace />;
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try { await signIn(email, password); } catch (err) { setError(err); } finally { setBusy(false); }
+  }
+
+  return (
+    <div className="grid min-h-screen md:grid-cols-[1fr_minmax(420px,520px)]">
+      <section
+        className="relative hidden flex-col justify-end bg-pitch p-12 text-white md:flex"
+        style={{ backgroundImage: 'repeating-linear-gradient(90deg, transparent 0 95px, rgba(255,255,255,.09) 95px 96px)' }}
+      >
+        <h1 className="font-display text-6xl font-semibold leading-[0.95]">SRM Sports</h1>
+        <p className="mt-4 max-w-sm text-lg text-white/85">
+          Applications, training and competitions for the Department of Sports, SRM-KTR.
+        </p>
+      </section>
+
+      <section className="flex items-center px-6 py-12 md:px-14">
+        <form onSubmit={submit} className="w-full space-y-5">
+          <h2 className="text-3xl">Sign in</h2>
+          {error ? <ErrorNote error={error} /> : null}
+          <Field label="Email">
+            <input className={inputCls} type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          </Field>
+          <Field label="Password">
+            <input className={inputCls} type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+          </Field>
+          <Button type="submit" disabled={busy} className="w-full">{busy ? 'Signing in…' : 'Sign in'}</Button>
+          {import.meta.env.DEV && (
+            <p className="text-xs text-muted">Development: seeded accounts such as student1@srmsports.test and director@srmsports.test.</p>
+          )}
+        </form>
+      </section>
+    </div>
+  );
+}

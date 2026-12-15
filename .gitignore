@@ -1,0 +1,44 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+build/
+.vite/
+*.tsbuildinfo
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+!.env.sample
+*.pem
+*.key
+
+# Uploaded files and generated documents
+storage/
+uploads/
+
+# Logs
+*.log
+logs/
+
+# Testing and coverage
+coverage/
+.nyc_output/
+
+# IDE settings
+.vscode/
+.idea/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Temporary files and database backups
+*.tmp
+*.bak
+*.dump
+*.sql.gz
+.cache/

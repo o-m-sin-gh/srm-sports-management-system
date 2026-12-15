@@ -1,0 +1,122 @@
+import { createHash, randomBytes } from 'crypto';
+import { Router, type Response } from 'express';
+import argon2 from 'argon2';
+import jwt from 'jsonwebtoken';
+import rateLimit from 'express-rate-limit';
+import { z } from 'zod';
+import type { User } from '@prisma/client';
+import { env, isProd } from '../../config/env';
+import { audit } from '../../lib/audit';
+import { unauthorized } from '../../lib/errors';
+import { prisma } from '../../lib/prisma';
+import { asyncHandler, authenticate } from '../../middleware/auth';
+
+const router = Router();
+const COOKIE = 'refresh_token';
+const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
+
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: { code: 'RATE_LIMITED', message: 'Too many attempts, try again later' } },
+});
+
+async function issueTokens(user: User, res: Response) {
+  const accessToken = jwt.sign({ role: user.role }, env.JWT_ACCESS_SECRET, {
+    subject: user.id,
+    expiresIn: env.ACCESS_TOKEN_TTL as jwt.SignOptions['expiresIn'],
+  });
+  const refresh = randomBytes(48).toString('base64url');
+  const maxAge = env.REFRESH_TOKEN_DAYS * 24 * 60 * 60 * 1000;
+  await prisma.refreshToken.create({
+    data: { userId: user.id, tokenHash: sha256(refresh), expiresAt: new Date(Date.now() + maxAge) },
+  });
+  res.cookie(COOKIE, refresh, {
+    httpOnly: true,
+    secure: isProd,
+    sameSite: 'strict',
+    path: '/api/v1/auth',
+    maxAge,
+  });
+  return accessToken;
+}
+
+const publicUser = (u: User) => ({ id: u.id, email: u.email, fullName: u.fullName, role: u.role });
+
+router.post(
+  '/login',
+  loginLimiter,
+  asyncHandler(async (req, res) => {
+    const { email, password } = z
+      .object({ email: z.string().email().transform((e) => e.toLowerCase()), password: z.string().min(1) })
+      .parse(req.body);
+
+    const user = await prisma.user.findUnique({ where: { email } });
+    const ok = !!user && user.status === 'ACTIVE' && (await argon2.verify(user.passwordHash, password));
+    if (!ok || !user) {
+      await audit(prisma, { action: 'auth.login_failed', metadata: { email }, req });
+      throw unauthorized('Invalid email or password');
+    }
+
+    const accessToken = await issueTokens(user, res);
+    await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
+    await audit(prisma, { actorId: user.id, action: 'auth.login', req });
+    res.json({ accessToken, user: publicUser(user) });
+  }),
+);
+
+// Rotating refresh tokens with reuse detection
+router.post(
+  '/refresh',
+  asyncHandler(async (req, res) => {
+    const raw = req.cookies?.[COOKIE] as string | undefined;
+    if (!raw) throw unauthorized('No refresh token');
+
+    const stored = await prisma.refreshToken.findUnique({ where: { tokenHash: sha256(raw) } });
+    if (!stored) throw unauthorized('Invalid refresh token');
+
+    if (stored.revokedAt) {
+      // A revoked token was presented again: assume theft, kill every session of this user.
+      await prisma.refreshToken.updateMany({ where: { userId: stored.userId, revokedAt: null }, data: { revokedAt: new Date() } });
+      await audit(prisma, { actorId: stored.userId, action: 'auth.refresh_reuse_detected', req });
+      throw unauthorized('Session revoked, please sign in again');
+    }
+    if (stored.expiresAt < new Date()) throw unauthorized('Refresh token expired');
+
+    const user = await prisma.user.findUnique({ where: { id: stored.userId } });
+    if (!user || user.status !== 'ACTIVE') throw unauthorized('Account is not active');
+
+    await prisma.refreshToken.update({ where: { id: stored.id }, data: { revokedAt: new Date() } });
+    const accessToken = await issueTokens(user, res);
+    res.json({ accessToken, user: publicUser(user) });
+  }),
+);
+
+router.post(
+  '/logout',
+  asyncHandler(async (req, res) => {
+    const raw = req.cookies?.[COOKIE] as string | undefined;
+    if (raw) {
+      await prisma.refreshToken.updateMany({ where: { tokenHash: sha256(raw), revokedAt: null }, data: { revokedAt: new Date() } });
+    }
+    res.clearCookie(COOKIE, { path: '/api/v1/auth' });
+    res.status(204).end();
+  }),
+);
+
+router.get(
+  '/me',
+  authenticate,
+  asyncHandler(async (req, res) => {
+    const user = await prisma.user.findUnique({
+      where: { id: req.user!.id },
+      include: { student: true, staff: true },
+    });
+    if (!user) throw unauthorized();
+    res.json({ ...publicUser(user), student: user.student, staff: user.staff });
+  }),
+);
+
+export default router;
