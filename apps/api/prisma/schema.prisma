@@ -477,6 +477,8 @@ model Application {
   status      ApplicationStatus @default(SUBMITTED)
   submittedAt DateTime          @default(now())
   decidedAt   DateTime?
+  verificationHash String? @unique
+  approvalDigest String?
   approvalPdfKey String?        // storage key of generated approval document
 
   student   StudentProfile @relation(fields: [studentId], references: [id])

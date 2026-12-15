@@ -1,4 +1,5 @@
-import { randomBytes, randomInt, randomUUID } from 'crypto';
+import { env } from '../../config/env';
+import { createHash, randomBytes, randomInt, randomUUID } from 'crypto';
 import { Router } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
@@ -20,6 +21,30 @@ import { asyncHandler, authenticate, requireRole } from '../../middleware/auth';
 import { applicationScope, studentProfileId } from './applications.scope';
 
 const router = Router();
+const digest = (value: string | Buffer) => createHash('sha256').update(value).digest('hex');
+
+// Possession of the opaque QR link grants access only to these verification fields.
+router.post('/verify', asyncHandler(async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const token = z.string().regex(/^[A-Za-z0-9_-]{43}$/).safeParse(req.body?.token);
+  const invalid = () => notFound('No current approval matches this code.');
+  if (!token.success) throw invalid();
+  const record = await prisma.application.findUnique({
+    where: { verificationHash: digest(token.data) },
+    select: {
+      status: true, approvalPdfKey: true, approvalDigest: true, referenceNo: true,
+      fromDate: true, toDate: true, decidedAt: true, type: true,
+      student: { select: { registerNo: true } },
+    },
+  });
+  if (record?.status !== 'APPROVED' || !record.approvalPdfKey || !record.approvalDigest) throw invalid();
+  res.json({
+    referenceNo: record.referenceNo, registerEnding: record.student.registerNo.slice(-4),
+    fromDate: record.fromDate, toDate: record.toDate, approvedAt: record.decidedAt,
+    onDuty: record.type === 'ON_DUTY', digest: record.approvalDigest,
+  });
+}));
+
 router.use(authenticate);
 
 const TYPE_LABEL: Record<ApplicationType, string> = {
@@ -292,7 +317,7 @@ router.post(
 
     const app = await prisma.application.findUnique({
       where: { id },
-      include: { student: { include: { user: true } } },
+      include: { student: { include: { user: true } }, competition: { select: { venue: true, city: true } } },
     });
     if (!app) throw notFound('Application not found');
     if (!OPEN.includes(app.status)) throw conflict(`Application is already ${app.status.toLowerCase()}`);
@@ -302,9 +327,20 @@ router.post(
 
     // Generate and store the approval document first; only linked if the transaction succeeds
     let pdfKey: string | undefined;
+    let verificationHash: string | undefined;
+    let approvalDigest: string | undefined;
     if (d.action === 'APPROVE') {
       pdfKey = `approvals/${app.studentId}/${app.referenceNo}-${randomBytes(6).toString('hex')}.pdf`;
+      const token = randomBytes(32).toString('base64url');
+      verificationHash = digest(token);
+      const origin = env.PUBLIC_WEB_URL ?? env.CORS_ORIGIN.split(',')[0].trim();
       const pdf = await generateApprovalPdf({
+        verificationUrl: new URL('/verify#' + token, origin).href,
+        onDuty: app.type === 'ON_DUTY',
+        venue: app.competition?.venue || app.competition?.city,
+        signature: env.APPROVAL_DIRECTOR_EMAIL?.toLowerCase() === director.email.toLowerCase()
+          ? env.APPROVAL_SIGNATURE_PATH : undefined,
+        stamp: env.APPROVAL_STAMP_PATH,
         referenceNo: app.referenceNo,
         studentName: app.student.user.fullName,
         registerNo: app.student.registerNo,
@@ -318,6 +354,7 @@ router.post(
         approvedAt: now,
         remarks: d.message,
       });
+      approvalDigest = digest(pdf);
       await putObject(pdfKey, pdf, 'application/pdf');
     }
 
@@ -331,7 +368,7 @@ router.post(
             status: newStatus,
             // Meeting / custom response keep the thread open; approve / decline are final
             decidedAt: d.action === 'APPROVE' || d.action === 'DECLINE' ? now : null,
-            approvalPdfKey: pdfKey,
+            approvalPdfKey: pdfKey, verificationHash, approvalDigest,
           },
         });
         if (claimed.count !== 1) throw conflict('Application was updated by someone else, please reload');
@@ -343,7 +380,7 @@ router.post(
         const notice = {
           APPROVE: { title: 'Application approved', body: `Your ${TYPE_LABEL[app.type]} application ${app.referenceNo} has been approved. You can download the approval document.` },
           DECLINE: { title: 'Application declined', body: `Your ${TYPE_LABEL[app.type]} application ${app.referenceNo} was declined.${d.message ? ` Note: ${d.message}` : ''}` },
-          CALL_FOR_MEETING: { title: 'Meeting requested', body: `The Director has asked to meet you about application ${app.referenceNo} on ${fmtIST(d.meetingAt!)}.${d.message ? ` Note: ${d.message}` : ''}` },
+          CALL_FOR_MEETING: { title: 'Meeting requested', body: `The Director has asked to meet you about application ${app.referenceNo} on ${d.meetingAt ? fmtIST(d.meetingAt) : ''}.${d.message ? ` Note: ${d.message}` : ''}` },
           CUSTOM_RESPONSE: { title: 'Response to your application', body: `Application ${app.referenceNo}: ${d.message}` },
         }[d.action];
 

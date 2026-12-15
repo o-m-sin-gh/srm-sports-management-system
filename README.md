@@ -569,3 +569,13 @@ Not yet done in this repository: production images, CI, hosting and backups. Bef
 ---
 
 *Owner: Department of Sports, SRM-KTR. Licence: to be decided by the department.*
+
+### Approval letters and QR verification
+
+Set `PUBLIC_WEB_URL` in `apps/api/.env` to the externally reachable HTTPS web origin before approving applications. Otherwise the first CORS origin is used. Localhost links only work on the host computer. Serve /verify through the SPA fallback and proxy /api to the API. Each letter keeps its original link.
+
+Store authorized PNG or JPEG artwork outside public folders and source control. See `apps/api/.env.example` for private signature and stamp paths. The signature is applied only when the approving director's email matches APPROVAL_DIRECTOR_EMAIL. The stamp is shared across directors. Restart the API after configuration. Missing configuration leaves artwork off newly issued letters. Existing documents are unchanged.
+
+Anyone with the QR link can check approval dates, reference and register number ending. The optional PDF check compares SHA-256 locally over HTTPS or localhost. Artwork and file matching do not provide certificate-based digital signing.
+
+After building the API, run `node --test apps/api/test/approval.test.cjs` with Poppler on PATH to check QR decoding.

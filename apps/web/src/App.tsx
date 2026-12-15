@@ -1,3 +1,4 @@
+import VerifyApproval from './pages/VerifyApproval';
 import Gallery from './pages/Gallery';
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './auth/AuthContext';
@@ -38,6 +39,7 @@ function RequireAuth() {
 export default function App() {
   return (
     <Routes>
+      <Route path="/verify" element={<VerifyApproval />} />
       <Route path="/login" element={<Login />} />
       <Route element={<RequireAuth />}>
         <Route element={<Layout />}>
