@@ -1,3 +1,4 @@
+import { uploadLimit, validateUpload } from '../../lib/uploads';
 import { env } from '../../config/env';
 import { createHash, randomBytes, randomInt, randomUUID } from 'crypto';
 import { Router } from 'express';
@@ -60,18 +61,10 @@ const OPEN: ApplicationStatus[] = ['SUBMITTED', 'UNDER_REVIEW', 'MEETING_REQUEST
 // ───────── upload handling ─────────
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 5 * 1024 * 1024, files: 5 },
+  limits: { fileSize: 5 * 1024 * 1024, files: 5, fields: 5, fieldSize: 16384, parts: 11 },
 });
 
 const EXT: Record<string, string> = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png' };
-
-/** Verify the real file signature; the client-declared mimetype cannot be trusted. */
-function sniffMime(b: Buffer): string | null {
-  if (b.length > 4 && b.subarray(0, 4).toString() === '%PDF') return 'application/pdf';
-  if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
-  if (b.length > 4 && b.readUInt32BE(0) === 0x89504e47) return 'image/png';
-  return null;
-}
 
 const safeName = (n: string) => n.replace(/[^\w.\- ]/g, '_').slice(0, 100);
 
@@ -141,7 +134,7 @@ async function loadScoped(req: Express.Request, id: string) {
 router.post(
   '/',
   requireRole(Role.STUDENT),
-  upload.array('documents', 5),
+  uploadLimit, upload.array('documents', 5),
   asyncHandler(async (req, res) => {
     const data = createSchema.parse(req.body);
     const studentId = await studentProfileId(req.user!.id);
@@ -152,9 +145,7 @@ router.post(
 
     // Validate every file before storing anything
     for (const f of files) {
-      const real = sniffMime(f.buffer);
-      if (!real) throw badRequest(`"${f.originalname}" is not a supported file (PDF, JPG or PNG only)`);
-      f.mimetype = real;
+      f.mimetype = await validateUpload(f, true);
     }
 
     const uploaded: { storageKey: string; fileName: string; mimeType: string; sizeBytes: number }[] = [];
@@ -162,7 +153,7 @@ router.post(
       for (const f of files) {
         const storageKey = `applications/${studentId}/${randomUUID()}.${EXT[f.mimetype]}`;
         await putObject(storageKey, f.buffer, f.mimetype);
-        uploaded.push({ storageKey, fileName: safeName(f.originalname), mimeType: f.mimetype, sizeBytes: f.size });
+        uploaded.push({ storageKey, fileName: safeName(f.originalname).replace(/\.[^.]*$/, '').slice(0, 95) + '.' + EXT[f.mimetype], mimeType: f.mimetype, sizeBytes: f.size });
       }
 
       const year = new Date().getFullYear();
@@ -280,6 +271,7 @@ router.get(
     const app = await loadScoped(req, idParam.parse(req.params.id));
     const full = await prisma.application.findUnique({ where: { id: app.id }, select: { approvalPdfKey: true } });
     if (app.status !== 'APPROVED' || !full?.approvalPdfKey) throw notFound('No approval document available');
+    await audit(prisma, { action: 'application.approval_link', entityType: 'Application', entityId: app.id, req });
     res.json({ url: await signedDownloadUrl(full.approvalPdfKey, `${app.referenceNo}-approval.pdf`), expiresInSeconds: 300 });
   }),
 );

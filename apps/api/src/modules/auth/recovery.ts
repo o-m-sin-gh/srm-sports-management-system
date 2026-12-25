@@ -1,3 +1,4 @@
+import { checkPassword, newPassword } from './password';
 import { timingSafeEqual } from 'node:crypto';
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
@@ -21,7 +22,7 @@ router.post(
   '/forgot-password',
   limit,
   asyncHandler(async (req, res) => {
-    const email = z.string().trim().email().max(254).parse(req.body.email).toLowerCase();
+    const email = z.string().trim().email().max(254).parse(req.body?.email).toLowerCase();
     if (mode === 'off')
       throw new HttpError(
         503,
@@ -45,10 +46,10 @@ router.post(
     const { token, password } = z
       .object({
         token: z.string().regex(/^[a-f0-9-]{36}\.[a-f0-9]{64}$/),
-        password: z.string().min(12).max(128),
+        password: newPassword,
       })
       .parse(req.body);
-    if (password.trim().length < 12) throw badRequest('Use at least 12 characters.');
+    checkPassword(password);
     const [id, mac] = token.split('.');
     const job = await prisma.emailJob.findUnique({ where: { id } });
     const invalid = () => badRequest('Invalid or expired link. Request a new one.');

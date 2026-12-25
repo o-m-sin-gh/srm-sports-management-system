@@ -6,6 +6,12 @@ import { isProd } from '../config/env';
 import { HttpError } from '../lib/errors';
 
 export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
+  if (err?.type === 'entity.parse.failed' || err?.type === 'entity.too.large') {
+    const large = err.type === 'entity.too.large';
+    return res.status(large ? 413 : 400).json({
+      error: { code: 'INVALID_BODY', message: large ? 'Request body is too large.' : 'Invalid JSON.' },
+    });
+  }
   if (err instanceof HttpError) {
     return res.status(err.status).json({ error: { code: err.code, message: err.message } });
   }
@@ -20,6 +26,6 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
     return res.status(409).json({ error: { code: 'CONFLICT', message: 'Duplicate record' } });
   }
-  console.error(err);
+  console.error('Request failed', err?.name, err?.code);
   res.status(500).json({ error: { code: 'INTERNAL', message: isProd ? 'Something went wrong' : String(err?.message ?? err) } });
 };

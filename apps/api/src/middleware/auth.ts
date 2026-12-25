@@ -17,8 +17,8 @@ export const authenticate = asyncHandler(async (req, _res, next) => {
   if (!header?.startsWith('Bearer ')) throw unauthorized();
   let p: jwt.JwtPayload;
   try {
-    p = jwt.verify(header.slice(7), env.JWT_ACCESS_SECRET) as jwt.JwtPayload;
-    if (!p.sub || !p.role) throw unauthorized();
+    p = jwt.verify(header.slice(7), env.JWT_ACCESS_SECRET, { algorithms: ['HS256'] }) as jwt.JwtPayload;
+    if (typeof p.sub !== 'string' || !p.sub || !p.role || !Number.isInteger(p.version) || !p.exp) throw unauthorized();
 
   } catch {
     throw unauthorized('Invalid or expired token');
@@ -27,7 +27,7 @@ export const authenticate = asyncHandler(async (req, _res, next) => {
     where: { id: p.sub }, select: { role: true, status: true, sessionVersion: true, temporaryUntil: true },
   });
   if (!current || current.status !== 'ACTIVE' || current.temporaryUntil || current.role !== p.role ||
-      current.sessionVersion !== (p.version ?? 0)) throw unauthorized('Session expired. Sign in again.');
+      current.sessionVersion !== p.version) throw unauthorized('Session expired. Sign in again.');
   req.user = { id: p.sub, role: current.role };
   next();
 });

@@ -1,3 +1,4 @@
+import { uploadLimit } from '../../lib/uploads';
 import { Router, type Response } from 'express';
 import { createHash } from 'node:crypto';
 import multer from 'multer';
@@ -255,6 +256,7 @@ async function plan(db: Db, source: Row[], update: boolean) {
 
 router.post(
   '/:kind/preview',
+  uploadLimit,
   upload.single('file'),
   wrap(async (req, res) => {
     const source = await parse(req.file, kind.parse(req.params.kind));
@@ -265,6 +267,7 @@ router.post(
 
 router.post(
   '/:kind/confirm',
+  uploadLimit,
   upload.single('file'),
   wrap(async (req, res) => {
     const k = kind.parse(req.params.kind);

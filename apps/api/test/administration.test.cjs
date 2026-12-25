@@ -256,6 +256,26 @@ test('administration, role boundaries, onboarding and Excel workflow', { timeout
   const book = new Excel.Workbook();
   await book.xlsx.load(await call(analytics + '?table=athletes&format=xlsx', token));
   assert.ok(book.worksheets[0].rowCount > 1);
+  const hod = await prisma.user.findUniqueOrThrow({ where: { email: 'hod@example.org' } });
+  await prisma.staffProfile.create({
+    data: { userId: hod.id, employeeId: 'HOD-CURRENT', hodScopes: { create: { sportId } } },
+  });
+  const hodToken = await login(hod.email);
+  const application = { studentId: me.student.id, subject: 'Test', reason: 'Test request',
+    fromDate: startDate, toDate: endDate };
+  await prisma.application.createMany({ data: [
+    { ...application, referenceNo: 'TEST-OD', type: 'ON_DUTY' },
+    { ...application, referenceNo: 'TEST-PRIVATE', type: 'MEDICAL_LEAVE' },
+  ] });
+  assert.equal((await call('applications', token)).total, 2);
+  assert.equal((await call('applications', d)).total, 2);
+  await call('applications', a, null, 403);
+  const visible = await call('applications', hodToken);
+  assert.equal(visible.total, 1);
+  assert.equal(visible.items[0].type, 'ON_DUTY');
+  await prisma.academicYear.update({ where: { id: snapshot.year }, data: { isCurrent: false } });
+  await call('applications/' + visible.items[0].id, hodToken, null, 404);
+  await prisma.academicYear.update({ where: { id: snapshot.year }, data: { isCurrent: true } });
   await call('admin/users', token, null, 403);
   await call('admin/status', a, { ids: [me.id], status: 'INACTIVE' }, 204);
   await call('auth/me', token, null, 401);
@@ -264,6 +284,25 @@ test('administration, role boundaries, onboarding and Excel workflow', { timeout
   const reset = await call('admin/users/' + me.id + '/reset', a, {});
   await login(email, password, undefined, 401);
   await login(email, reset.password, undefined, 403);
+  // Exercise the same transport as the browser against this disposable schema.
+  const post = (path, body, headers = {}) => fetch('http://127.0.0.1:' + server.address().port + '/api/v1/' + path,
+    { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body });
+  assert.equal((await post('auth/login', '{')).status, 400);
+  assert.equal((await post('auth/login', '{}', { Origin: 'https://untrusted.invalid' })).status, 403);
+  assert.equal((await post('auth/login', JSON.stringify({ text: 'x'.repeat(1048576) }))).status, 413);
+  const signedIn = await post('auth/login', JSON.stringify({ email: admin.email, password }));
+  const cookie = signedIn.headers.get('set-cookie').split(';')[0];
+  const refreshed = await post('auth/refresh', '{}', { cookie });
+  assert.equal(refreshed.status, 200);
+  const access = (await refreshed.json()).accessToken;
+  await call('auth/me', access);
+  assert.equal((await post('auth/refresh', '{}', { cookie })).status, 401);
+  await call('auth/me', access, null, 401);
+  await call('applications', trainer, null, 403);
+  const session = await post('auth/login', JSON.stringify({ email: admin.email, password }));
+  const signOut = await post('auth/logout', '{}', { cookie: session.headers.get('set-cookie').split(';')[0] });
+  assert.equal(signOut.status, 204);
+  assert.equal(await prisma.auditLog.count({ where: { action: 'auth.logout', actorId: admin.id } }), 1);
   const logs = await call('admin/audit', d);
   assert(logs.items.some((l) => l.action === 'import.confirm'));
   assert(!JSON.stringify(logs).includes(tmp));

@@ -2,6 +2,7 @@ import adminRoutes from './modules/admin/admin.routes';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
+import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 import { env } from './config/env';
 import { errorHandler } from './middleware/error';
@@ -22,9 +23,23 @@ import sportRoutes from './modules/sports/sports.routes';
 
 export function createApp() {
   const app = express();
-  app.set('trust proxy', 1);
+  app.set('trust proxy', env.TRUSTED_PROXY ?? false);
   app.use(helmet());
-  app.use(cors({ origin: env.CORS_ORIGIN.split(','), credentials: true }));
+  const origins = env.CORS_ORIGIN.split(',').map(value => value.trim().replace(/\/$/, ''));
+  if (env.PUBLIC_WEB_URL) origins.push(new URL(env.PUBLIC_WEB_URL).origin);
+  app.use(cors({ origin: origins, credentials: true }));
+  app.use('/api/v1', rateLimit({
+    windowMs: 60000, limit: 600, standardHeaders: true, legacyHeaders: false,
+    message: { error: { code: 'RATE_LIMITED', message: 'Too many requests. Retry in a minute.' } },
+  }));
+  app.use('/api/v1', (req, res, next) => {
+    res.set('Cache-Control', 'private, no-store');
+    const origin = req.get('Origin');
+    if (origin && !origins.includes(origin) && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+      return res.status(403).json({ error: { code: 'ORIGIN_DENIED', message: 'Untrusted request origin.' } });
+    }
+    next();
+  });
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
 

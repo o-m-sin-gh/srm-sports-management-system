@@ -1,3 +1,4 @@
+import { uploadLimit, validateUpload } from '../../lib/uploads';
 import { randomUUID } from 'crypto';
 import multer from 'multer';
 import { putObject, deleteObject, signedDownloadUrl } from '../../lib/storage';
@@ -444,28 +445,32 @@ router.delete(
 );
 
 
-const upload = multer({ limits: { files: 10, fileSize: 5 * 1024 * 1024 } });
+const upload = multer({ limits: { fields: 0, parts: 11, files: 10, fileSize: 5 * 1024 * 1024 } });
 router.post('/:id/photos', asyncHandler(async (req, _res, next) => {
   await loadComp(req.user!, idParam.parse(req.params.id), 'write');
   next();
-}), upload.array('photos', 10), asyncHandler(async (req, res) => {
+}), uploadLimit, upload.array('photos', 10), asyncHandler(async (req, res) => {
   const files = req.files as Express.Multer.File[];
   if (!files?.length) throw badRequest('Choose photos to upload');
-  const photos = files.map(({ buffer }) => {
-    const jpg = buffer.subarray(0,3).equals(Buffer.from([255,216,255]));
-    if (!jpg && buffer.subarray(0,8).toString('hex') !== '89504e470d0a1a0a') throw badRequest('Choose JPEG or PNG images');
-    const storageKey = 'gallery/' + req.params.id + '/' + randomUUID() + (jpg ? '.jpg' : '.png');
-    return { storageKey, buffer, mime: jpg ? 'image/jpeg' : 'image/png' };
-  });
+  const photos = [];
+  for (const file of files) {
+    const mime = await validateUpload(file);
+    const storageKey = 'gallery/' + req.params.id + '/' + randomUUID() + (mime === 'image/jpeg' ? '.jpg' : '.png');
+    photos.push({ storageKey, buffer: file.buffer, mime });
+  }
   const stored: string[] = [];
   try {
     for (const p of photos) {
       await putObject(p.storageKey, p.buffer, p.mime);
       stored.push(p.storageKey);
     }
-    await prisma.competitionPhoto.createMany({ data: stored.map(storageKey => ({
-      storageKey, competitionId: req.params.id, uploadedById: req.user!.id,
-    })) });
+    await prisma.$transaction(async tx => {
+      await tx.competitionPhoto.createMany({ data: stored.map(storageKey => ({
+        storageKey, competitionId: req.params.id, uploadedById: req.user!.id,
+      })) });
+      await audit(tx, { req, action: 'competition.photos_added', entityType: 'Competition',
+        entityId: req.params.id, metadata: { count: stored.length } });
+    });
   } catch (error) {
     await Promise.allSettled(stored.map(deleteObject));
     throw error;
@@ -479,7 +484,10 @@ router.delete('/:id/photos/:photoId', asyncHandler(async (req, res) => {
   const photo = await prisma.competitionPhoto.findFirst({ where });
   if (!photo) throw notFound('Photo not found');
   await deleteObject(photo.storageKey);
-  await prisma.competitionPhoto.deleteMany({ where });
+  await prisma.$transaction(async tx => {
+    await tx.competitionPhoto.deleteMany({ where });
+    await audit(tx, { req, action: 'competition.photo_removed', entityType: 'CompetitionPhoto', entityId: photo.id });
+  });
   res.status(204).end();
 }));
 

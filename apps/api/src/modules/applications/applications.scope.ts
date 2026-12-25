@@ -36,7 +36,7 @@ export async function applicationScope(user: U): Promise<Prisma.ApplicationWhere
           : (staff?.coachAssignments.map((c) => c.sportId) ?? []);
       return {
         type: { not: 'MEDICAL_LEAVE' },
-        student: { enrollments: { some: { sportId: { in: sportIds }, status: 'ACTIVE' } } },
+        student: { enrollments: { some: { sportId: { in: sportIds }, status: 'ACTIVE', academicYear: { isCurrent: true } } } },
       };
     }
     default:

@@ -6,6 +6,7 @@ const schema = z.object({
   MAIL_MODE: z.enum(['off', 'preview', 'resend']).optional(),
   MAIL_FROM: z.string().email().optional(),
   RESEND_API_KEY: z.string().min(1).optional(),
+  TRUSTED_PROXY: z.string().ip().optional(),
   PORT: z.coerce.number().default(4000),
   DATABASE_URL: z.string().min(1),
   JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must be at least 32 characters'),
