@@ -27,7 +27,7 @@ export default function CompetitionNew() {
     onSuccess: (c) => { void qc.invalidateQueries({ queryKey: ['competitions'] }); nav(`/competitions/${c.id}`); },
   });
 
-  if (user!.role !== 'DIRECTOR' && user!.role !== 'COACH') return <Navigate to="/competitions" replace />;
+  if (!['DIRECTOR','ADMIN'].includes(user!.role) && user!.role !== 'COACH') return <Navigate to="/competitions" replace />;
   if (sports.isLoading) return <Loading />;
   const issues = create.error instanceof ApiError ? create.error.issues : [];
   const err = (p: string) => issues.find((i) => i.path === p)?.message;

@@ -1,3 +1,4 @@
+import { AdminSummary } from './Administration';
 import { useAppearance } from '../components/Appearance';
 import { Welcome, Snapshot, PendingTable } from '../components/ModernDashboard';
 import { useQuery } from '@tanstack/react-query';
@@ -6,29 +7,13 @@ import { useAuth } from '../auth/AuthContext';
 import { Button, Empty, Loading, PageHeader, StatusBadge } from '../components/ui';
 import { api } from '../lib/api';
 import { TodaysGym } from './GymHome';
-import Overview from './Overview';
 import { TYPE_LABEL, fmtDate, fmtSessionWhen } from '../lib/format';
-import type { ApplicationStatus, ApplicationSummary, Paged, SessionSummary } from '../lib/types';
+import type { ApplicationSummary, Paged, SessionSummary } from '../lib/types';
 
 const list = (query: Record<string, string | number>) => api<Paged<ApplicationSummary>>('/applications', { query });
-const useCount = (status: ApplicationStatus, enabled: boolean) =>
-  useQuery({ queryKey: ['count', status], queryFn: () => list({ status, pageSize: 1 }).then((r) => r.total), enabled });
-
-function Scoreboard({ cells }: { cells: { label: string; value: number | undefined; to: string }[] }) {
-  return (
-    <dl className="mb-8 grid grid-cols-2 divide-line overflow-hidden rounded-lg border border-line bg-white md:grid-cols-4 md:divide-x">
-      {cells.map((c) => (
-        <Link key={c.label} to={c.to} className="block border-b border-line px-5 py-4 hover:bg-pitch-soft md:border-b-0">
-          <dd className="font-display text-5xl font-semibold leading-none">{c.value ?? '–'}</dd>
-          <dt className="mt-2 text-sm text-muted">{c.label}</dt>
-        </Link>
-      ))}
-    </dl>
-  );
-}
-
 function Recent({ title, query, student }: { title: string; query: Record<string, string | number>; student?: boolean }) {
   const q = useQuery({ queryKey: ['recent', title, query], queryFn: () => list(query) });
+  if (student && query.status && !q.data?.items.length && !q.error) return null;
   return (
     <section className="mb-8">
       <h2 className="mb-3 text-xl">{title}</h2>
@@ -93,10 +78,6 @@ export default function Dashboard() {
   const { modern } = useAppearance();
   const role = user!.role;
   const isDirector = role === 'DIRECTOR';
-  const submitted = useCount('SUBMITTED', isDirector);
-  const review = useCount('UNDER_REVIEW', isDirector);
-  const meeting = useCount('MEETING_REQUESTED', isDirector);
-  const approved = useCount('APPROVED', isDirector);
   const firstName = user!.fullName.split(' ')[0];
 
   if (role === 'GYM_TRAINER') {
@@ -110,33 +91,16 @@ export default function Dashboard() {
 
   return (
     <>
-      {modern ? <Welcome user={user!} pending={submitted.data}/> : <PageHeader title={`Welcome, ${firstName}`}>
+      {modern ? <Welcome user={user!}/> : <PageHeader title={`Welcome, ${firstName}`}>
+        {isDirector && <Link to="/applications"><Button>Review applications</Button></Link>}
+        {role === 'COACH' && <Link to="/sessions/new"><Button>New session</Button></Link>}
+        {role === 'ADMIN' && <Link to="/admin/users"><Button>Manage users</Button></Link>}
         {role === 'STUDENT' && <Link to="/applications/new"><Button>New application</Button></Link>}
       </PageHeader>}
 
-      {modern && (isDirector || role === 'HOD') && <Snapshot />}
-      {modern && isDirector && <PendingTable />}
-      {!modern && (isDirector || role === 'HOD') && <Overview />}
-
-      {isDirector && (
-        <>
-          <h2 className="mb-3 text-xl">Applications</h2>
-          <Scoreboard
-            cells={[
-              { label: 'New', value: submitted.data, to: '/applications?status=SUBMITTED' },
-              { label: 'Under review', value: review.data, to: '/applications?status=UNDER_REVIEW' },
-              { label: 'Meetings requested', value: meeting.data, to: '/applications?status=MEETING_REQUESTED' },
-              { label: 'Approved', value: approved.data, to: '/applications?status=APPROVED' },
-            ]}
-          />
-          {!modern && <Recent title="Waiting for your decision" query={{ status: 'SUBMITTED', pageSize: 5 }} />}
-        </>
-      )}
-
-      {modern && (isDirector || role === 'HOD') && <details className="panel breakdown" open={!isDirector}>
-        <summary>Department overview and attendance details</summary>
-        <Overview />
-      </details>}
+      {(isDirector || role === 'HOD') && <Snapshot />}
+      {isDirector && <PendingTable />}
+      {(role === 'ADMIN' || isDirector) && <AdminSummary home />}
 
       {role === 'COACH' && (
         <Sessions title="Today’s sessions" query={{ ...dayBounds(), order: 'asc', pageSize: 10 }} empty="No sessions are scheduled for today." link="/sports" />

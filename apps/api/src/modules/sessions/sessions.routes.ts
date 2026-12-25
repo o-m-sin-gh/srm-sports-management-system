@@ -11,7 +11,10 @@ import { currentYear, yearFor } from '../common/academic';
 import { requireSport, sportAccess, staffOf, visibleSportIds, type SportAccess, type U } from '../common/access';
 
 const router = Router();
-router.use(authenticate);
+router.use(authenticate, (req, _res, next) => {
+  if (req.user!.role === 'ADMIN' && req.method !== 'GET') throw forbidden();
+  next();
+});
 const idParam = z.string().uuid();
 
 /** Attendance can be taken from 30 minutes before the session starts. */
@@ -157,6 +160,7 @@ async function loadSession(user: U, id: string, need: 'read' | 'write') {
   const s = await prisma.trainingSession.findUnique({ where: { id }, select: { ...sessionSelect, sportId: true } });
   if (!s) throw notFound('Session not found');
   const access: SportAccess = await sportAccess(user, s.sportId);
+  if (user.role === 'ADMIN') access.write = false;
   if (!access.read) throw notFound('Session not found');
   if (need === 'write' && !access.write) throw forbidden('You can view this session but not change it');
   return { s, access };

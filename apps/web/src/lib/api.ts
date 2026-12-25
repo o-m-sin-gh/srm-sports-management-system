@@ -78,8 +78,8 @@ export async function api<T = unknown>(path: string, opts: Opts = {}, retry = tr
   return data as T;
 }
 
-export async function login(email: string, password: string): Promise<User> {
-  const data = await api<Session>('/auth/login', { body: { email, password } });
+export async function login(email: string, password: string, newPassword?: string): Promise<User> {
+  const data = await api<Session>('/auth/login', { body: { email, password, newPassword } });
   accessToken = data.accessToken;
   return data.user;
 }

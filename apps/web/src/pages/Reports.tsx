@@ -10,10 +10,10 @@ import type { Role, SportSummary } from '../lib/types';
 type ReportId = 'attendance' | 'training' | 'gym' | 'competitions' | 'applications';
 type Fmt = 'xlsx' | 'pdf' | 'csv';
 const REPORTS: { id: ReportId; label: string; about: string; roles: Role[] }[] = [
-  { id: 'attendance', label: 'Attendance', about: 'One row per enrolled athlete and sport for an academic year, with present, late, absent and excused counts and the attendance percentage.', roles: ['DIRECTOR', 'HOD', 'COACH'] },
-  { id: 'training', label: 'Training sessions', about: 'One row per session in a period, with who coached it, how many athletes were present, late, absent or excused, and whether attendance was recorded.', roles: ['DIRECTOR', 'HOD', 'COACH'] },
+  { id: 'attendance', label: 'Attendance', about: 'One row per enrolled athlete and sport for an academic year, with present, late, absent and excused counts and the attendance percentage.', roles: ['DIRECTOR', 'ADMIN', 'HOD', 'COACH'] },
+  { id: 'training', label: 'Training sessions', about: 'One row per session in a period, with who coached it, how many athletes were present, late, absent or excused, and whether attendance was recorded.', roles: ['DIRECTOR', 'ADMIN', 'HOD', 'COACH'] },
   { id: 'gym', label: 'Gym activity', about: 'One row per athlete with gym sessions completed, missed and upcoming in a period, plus total sets and training volume.', roles: ['DIRECTOR', 'HOD', 'COACH', 'GYM_TRAINER'] },
-  { id: 'competitions', label: 'Competition results', about: 'Results with a medal summary. A team medal counts once. Verified results only, unless you include the rest.', roles: ['DIRECTOR', 'HOD'] },
+  { id: 'competitions', label: 'Competition results', about: 'Results with a medal summary. A team medal counts once. Verified results only, unless you include the rest.', roles: ['DIRECTOR', 'ADMIN', 'HOD'] },
   { id: 'applications', label: 'Applications', about: 'Every application with its type, dates and decision status. Includes medical leave, so it is available to the Director only.', roles: ['DIRECTOR'] },
 ];
 const FORMATS: { id: Fmt; label: string }[] = [{ id: 'xlsx', label: 'Excel' }, { id: 'pdf', label: 'PDF' }, { id: 'csv', label: 'CSV' }];

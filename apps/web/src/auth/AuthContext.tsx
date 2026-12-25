@@ -6,7 +6,7 @@ import type { User } from '../lib/types';
 interface AuthState {
   user: User | null;
   loading: boolean;
-  signIn: (email: string, password: string) => Promise<void>;
+  signIn: (email: string, password: string, newPassword?: string) => Promise<void>;
   signOut: () => Promise<void>;
 }
 
@@ -22,8 +22,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     client.refreshSession().then((s) => setUser(s?.user ?? null)).finally(() => setLoading(false));
   }, [qc]);
 
-  const signIn = useCallback(async (email: string, password: string) => {
-    setUser(await client.login(email, password));
+  const signIn = useCallback(async (email: string, password: string, newPassword?: string) => {
+    setUser(await client.login(email, password, newPassword));
   }, []);
 
   const signOut = useCallback(async () => {

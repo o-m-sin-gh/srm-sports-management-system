@@ -8,6 +8,29 @@ import { api } from '../lib/api';
 import { STATUS_LABEL, TYPE_LABEL, fmtDate, fmtRange } from '../lib/format';
 import type { ApplicationSummary, Paged } from '../lib/types';
 
+function StatusTotals() {
+  const [open, setOpen] = useState(false);
+  const statuses = ['SUBMITTED', 'UNDER_REVIEW', 'MEETING_REQUESTED', 'APPROVED'] as const;
+  const totals = useQuery({
+    queryKey: ['applications', 'status-totals'],
+    enabled: open,
+    queryFn: () => Promise.all(statuses.map(async status => {
+      const { total } = await api<Paged<ApplicationSummary>>('/applications', { query: { status, pageSize: 1 } });
+      return { status, total };
+    })),
+  });
+  return <details className="mb-4" onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary className="cursor-pointer font-semibold text-pitch">All application totals</summary>
+    {totals.isLoading ? <Loading /> : totals.error ? <ErrorNote error={totals.error}/> :
+      <div className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
+        {totals.data?.map(({status, total}) => <Link key={status} to={'/applications?status=' + status}
+          className="rounded-lg border border-line bg-white p-3 hover:bg-pitch-soft">
+          {STATUS_LABEL[status]} <strong>{total}</strong>
+        </Link>)}
+      </div>}
+  </details>;
+}
+
 export default function ApplicationsList() {
   const { user } = useAuth();
   const nav = useNavigate();
@@ -44,6 +67,7 @@ export default function ApplicationsList() {
       <PageHeader title={isStudent ? 'My applications' : 'Applications'}>
         {isStudent && <Link to="/applications/new"><Button>New application</Button></Link>}
       </PageHeader>
+      {user?.role === 'DIRECTOR' && <StatusTotals />}
 
       <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_180px_180px]">
         <input className={inputCls} type="search" placeholder={isStudent ? 'Search by reference or subject' : 'Search by student, register number or reference'} aria-label="Search applications" value={text} onChange={(e) => setText(e.target.value)} />

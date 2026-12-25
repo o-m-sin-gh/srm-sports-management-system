@@ -25,7 +25,7 @@ router.get(
   '/overview',
   asyncHandler(async (req, res) => {
     const user = req.user!;
-    if (user.role !== 'DIRECTOR' && user.role !== 'HOD') throw forbidden();
+    if (user.role !== 'DIRECTOR' && user.role !== 'HOD' && user.role !== 'ADMIN') throw forbidden();
     const isDirector = user.role === 'DIRECTOR';
     const ids = await visibleSportIds(user);
     const [year, sports] = await Promise.all([

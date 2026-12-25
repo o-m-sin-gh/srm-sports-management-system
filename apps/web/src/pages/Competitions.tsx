@@ -16,7 +16,7 @@ export default function Competitions() {
   const sportId = sp.get('sport') ?? '';
   const q = sp.get('q') ?? '';
   const page = Number(sp.get('page') ?? 1);
-  const canCreate = user!.role === 'DIRECTOR' || user!.role === 'COACH';
+  const canCreate = ['DIRECTOR','ADMIN'].includes(user!.role) || user!.role === 'COACH';
 
   const [text, setText] = useState(q);
   useEffect(() => {

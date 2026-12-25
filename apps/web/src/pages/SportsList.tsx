@@ -10,7 +10,7 @@ export default function SportsList() {
   const { user } = useAuth();
   const nav = useNavigate();
   const qc = useQueryClient();
-  const isDirector = user!.role === 'DIRECTOR';
+  const isDirector = ['DIRECTOR','ADMIN'].includes(user!.role);
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
   const [category, setCategory] = useState('');

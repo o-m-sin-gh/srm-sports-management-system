@@ -33,7 +33,7 @@ router.get('/gallery', asyncHandler(async (req, res) => {
 }));
 
 router.use( (req, _res, next) => {
-  if (!['DIRECTOR', 'HOD', 'COACH'].includes(req.user!.role)) throw forbidden();
+  if (!['DIRECTOR', 'ADMIN', 'HOD', 'COACH'].includes(req.user!.role)) throw forbidden();
   next();
 });
 const idParam = z.string().uuid();

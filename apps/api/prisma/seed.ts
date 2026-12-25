@@ -8,6 +8,9 @@ async function main() {
   if (process.env.NODE_ENV === 'production') throw new Error('Refusing to seed demo data in production');
   const passwordHash = await argon2.hash(process.env.SEED_PASSWORD ?? 'ChangeMe@123');
 
+  for (const name of ['Sports', 'Computer Science']) {
+    await prisma.department.upsert({ where: { name }, update: {}, create: { name } });
+  }
   const year = await prisma.academicYear.upsert({
     where: { label: '2026-27' },
     update: {},
@@ -29,6 +32,7 @@ async function main() {
     return prisma.staffProfile.upsert({ where: { userId: u.id }, update: {}, create: { userId: u.id, employeeId } });
   };
 
+  await staff('admin@srmsports.test', 'Demo Administrator', Role.ADMIN, 'EMP-ADMIN');
   const director = await staff('director@srmsports.test', 'Director of Sports', Role.DIRECTOR, 'EMP-0001');
   const hod = await staff('hod@srmsports.test', 'Demo HOD', Role.HOD, 'EMP-0002');
   const coach = await staff('coach@srmsports.test', 'Demo Coach', Role.COACH, 'EMP-0003');
@@ -117,7 +121,7 @@ async function main() {
     }
   }
 
-  console.log('Seeded. Demo logins: director@ / hod@ / coach@ / trainer@ / student1@ / student2@srmsports.test');
+  console.log('Seeded. Demo logins: director@ / admin@ / hod@ / coach@ / trainer@ / student1@ / student2@srmsports.test');
 }
 
 main().finally(() => prisma.$disconnect());

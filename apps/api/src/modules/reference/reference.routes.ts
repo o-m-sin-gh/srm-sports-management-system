@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { Role } from '@prisma/client';
+import { forbidden } from '../../lib/errors';
 import { prisma } from '../../lib/prisma';
 import { asyncHandler, authenticate, requireRole } from '../../middleware/auth';
 
@@ -17,9 +18,10 @@ router.get(
 // Staff directory for the Director (e.g. to assign coaches to sports)
 router.get(
   '/staff',
-  requireRole(Role.DIRECTOR),
+  requireRole(Role.DIRECTOR, Role.ADMIN),
   asyncHandler(async (req, res) => {
     const { role } = z.object({ role: z.nativeEnum(Role).optional() }).parse(req.query);
+    if(req.user!.role==='ADMIN' && role!=='COACH') throw forbidden();
     const staff = await prisma.staffProfile.findMany({
       where: { user: { status: 'ACTIVE', ...(role ? { role } : {}) } },
       select: { id: true, employeeId: true, user: { select: { fullName: true, role: true } } },

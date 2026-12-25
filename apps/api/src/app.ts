@@ -1,3 +1,4 @@
+import adminRoutes from './modules/admin/admin.routes';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
@@ -29,6 +30,7 @@ export function createApp() {
 
   app.get('/health', (_req, res) => res.json({ status: 'ok' }));
 
+  app.use('/api/v1/admin', adminRoutes);
   app.use('/api/v1/auth', authRoutes);
   app.use('/api/v1/applications', applicationRoutes);
   app.use('/api/v1/notifications', notificationRoutes);

@@ -1,3 +1,4 @@
+import { useAuth } from '../auth/AuthContext';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button, ErrorNote, inputCls, Loading } from '../components/ui';
@@ -11,6 +12,7 @@ type RequestRow = {
 };
 
 export default function TeamOD({ comp }: { comp: CompetitionDetail }) {
+  const coach = useAuth().user?.role === 'COACH';
   const [team, setTeam] = useState('');
   const [excluded, setExcluded] = useState<string[]>([]);
   const [fromDate, setFrom] = useState(comp.startDate.slice(0, 10));
@@ -36,7 +38,7 @@ export default function TeamOD({ comp }: { comp: CompetitionDetail }) {
   }
 
   return <div className="space-y-5">
-    {!comp.isDirector && comp.status !== 'CANCELLED' && (comp.entries.length === 0
+    {coach && comp.status !== 'CANCELLED' && (comp.entries.length === 0
       ? <p>Add participants in Entries before requesting OD.</p>
       : <form className="space-y-4 rounded-xl border border-line bg-white p-5 text-sm" onSubmit={e => { e.preventDefault(); submit.mutate(); }}>
         <h2 className="text-2xl">Request team OD</h2>

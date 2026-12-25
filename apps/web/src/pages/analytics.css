@@ -1,0 +1,207 @@
+.ax {
+  color: #132e51;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  padding-bottom: 30px;
+}
+.ax header,
+.ax-tools,
+.ax footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ax header {
+  background: linear-gradient(112deg, #092959, #0758b4);
+  color: white;
+  border-radius: 18px;
+  padding: 26px;
+  justify-content: space-between;
+}
+.ax h1 {
+  font-size: clamp(25px, 3vw, 39px);
+  font-weight: 750;
+  color: white;
+  letter-spacing: -0.04em;
+}
+.ax small {
+  font-size: 11px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+.ax p {
+  font-size: 13px;
+  opacity: 0.84;
+}
+.ax article {
+  background: white;
+  border: 1px solid #dce6f3;
+  border-radius: 15px;
+  padding: 18px;
+  min-width: 0;
+}
+.ax h3 {
+  font-size: 17px;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+.ax button,
+.ax select,
+.ax input {
+  border: 1px solid #ccdaef;
+  border-radius: 8px;
+  background: white;
+  padding: 8px 10px;
+  color: #12396a;
+  font-size: 13px;
+  min-width: 0;
+  max-width: 100%;
+}
+.ax button {
+  font-weight: 700;
+  cursor: pointer;
+}
+.ax button:hover {
+  background: #e2edff;
+}
+.ax button:disabled {
+  opacity: 0.5;
+}
+.ax label {
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  min-width: 0;
+}
+.ax-filters,
+.ax-grid,
+.ax-metrics {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(165px, 100%), 1fr));
+}
+.ax-metrics {
+  grid-template-columns: repeat(auto-fit, minmax(127px, 1fr));
+}
+.ax-metrics article {
+  border-top: 3px solid #146cd6;
+  padding: 13px;
+}
+.ax-metrics strong {
+  display: block;
+  font-size: 29px;
+  color: #0b4fa9;
+}
+.ax-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(315px, 100%), 1fr));
+}
+.ax-bar {
+  display: grid;
+  grid-template-columns: 40% 1fr 32px;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  margin: 10px 0;
+}
+.ax-bar span {
+  overflow-wrap: anywhere;
+}
+.ax-bar div,
+.ax-bar i {
+  border-radius: 6px;
+  height: 9px;
+  background: #edf3fa;
+  display: block;
+}
+.ax-bar i {
+  background: linear-gradient(90deg, #104fbd, #27abe1);
+}
+.ax-ring {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 22px;
+}
+.ax-ring > div,
+.ax-ring b {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 130px;
+  height: 130px;
+}
+.ax-ring b {
+  background: white;
+  width: 97px;
+  height: 97px;
+  font-size: 24px;
+}
+.ax-ring i,
+.ax-heat span {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  margin-right: 5px;
+}
+.ax-ring p {
+  margin: 5px 0;
+}
+.ax-tools {
+  align-items: end;
+  margin-bottom: 20px;
+}
+.ax-tools label {
+  margin-right: auto;
+}
+.ax-scroll {
+  overflow: auto;
+  margin: 16px 0;
+}
+.ax table {
+  width: 100%;
+  font-size: 13px;
+  text-align: left;
+}
+.ax td,
+.ax th {
+  padding: 12px;
+  border-bottom: 1px solid #e5edf6;
+}
+.ax th {
+  background: #edf4fe;
+}
+.ax footer {
+  justify-content: flex-end;
+  font-size: 13px;
+}
+.ax-hidden {
+  display: none;
+}
+@media print {
+  body:has(.ax) :is(aside, nav, header, .ax-tools, .ax footer, .ax > p, .ax-filters, .ax-grid, .ax-metrics) {
+    display: none !important;
+  }
+  .ax-scroll {
+    overflow: visible;
+  }
+  .ax-hidden {
+    display: table-row;
+  }
+  .ax table {
+    font-size: 9pt;
+  }
+  .ax td,
+  .ax th {
+    padding: 4px;
+    overflow-wrap: anywhere;
+  }
+  .ax article {
+    border: 0;
+    padding: 0;
+  }
+}

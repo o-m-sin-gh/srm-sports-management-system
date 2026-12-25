@@ -21,7 +21,7 @@ router.get(
     const ids = await visibleSportIds(req.user!);
     const year = await currentYear();
     const sports = await prisma.sport.findMany({
-      where: { ...(ids ? { id: { in: ids } } : {}), ...(req.user!.role === 'DIRECTOR' ? {} : { isActive: true }) },
+      where: { ...(ids ? { id: { in: ids } } : {}), ...(['DIRECTOR','ADMIN'].includes(req.user!.role) ? {} : { isActive: true }) },
       orderBy: { name: 'asc' },
       select: {
         id: true, name: true, category: true, isActive: true,
@@ -43,7 +43,7 @@ const sportBody = z.object({ name: z.string().trim().min(2).max(60), category: z
 
 router.post(
   '/',
-  requireRole(Role.DIRECTOR),
+  requireRole(Role.DIRECTOR, Role.ADMIN),
   asyncHandler(async (req, res) => {
     const b = sportBody.parse(req.body);
     const sport = await prisma.sport.create({ data: { name: b.name, category: b.category || null } });
@@ -54,7 +54,7 @@ router.post(
 
 router.patch(
   '/:id',
-  requireRole(Role.DIRECTOR),
+  requireRole(Role.DIRECTOR, Role.ADMIN),
   asyncHandler(async (req, res) => {
     const id = idParam.parse(req.params.id);
     const b = sportBody.partial().extend({ isActive: z.boolean().optional() }).parse(req.body);
@@ -86,7 +86,7 @@ router.get(
       coaches: sport.coaches.map((c) => ({ staffId: c.coach.id, fullName: c.coach.user.fullName })),
       currentYear: year ? { id: year.id, label: year.label } : null,
       canManage: access.write,
-      isDirector: req.user!.role === 'DIRECTOR',
+      isDirector: ['DIRECTOR','ADMIN'].includes(req.user!.role),
     });
   }),
 );
@@ -94,7 +94,7 @@ router.get(
 // ───────── coach assignment (Director) ─────────
 router.post(
   '/:id/coaches',
-  requireRole(Role.DIRECTOR),
+  requireRole(Role.DIRECTOR, Role.ADMIN),
   asyncHandler(async (req, res) => {
     const sportId = idParam.parse(req.params.id);
     const { staffId } = z.object({ staffId: z.string().uuid() }).parse(req.body);
@@ -116,7 +116,7 @@ router.post(
 
 router.delete(
   '/:id/coaches/:staffId',
-  requireRole(Role.DIRECTOR),
+  requireRole(Role.DIRECTOR, Role.ADMIN),
   asyncHandler(async (req, res) => {
     const sportId = idParam.parse(req.params.id);
     const staffId = idParam.parse(req.params.staffId);

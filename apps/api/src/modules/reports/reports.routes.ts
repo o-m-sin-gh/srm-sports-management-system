@@ -12,6 +12,7 @@ import { athleteScope } from '../gym/access';
 import { EXPORT_CAP, attendanceRows } from './data';
 import { render, type Format, type ReportDef } from './render';
 
+import { analytics, analyticsFilters } from './analytics';
 const router = Router();
 router.use(authenticate);
 
@@ -35,7 +36,7 @@ async function deliver(req: Parameters<typeof audit>[1]['req'], res: Response, n
 router.get(
   '/attendance',
   asyncHandler(async (req, res) => {
-    allow(req.user!.role, 'DIRECTOR', 'HOD', 'COACH');
+    allow(req.user!.role, 'DIRECTOR', 'ADMIN', 'HOD', 'COACH');
     const q = z.object({
       format, sportId: z.string().uuid().optional(), academicYearId: z.string().uuid().optional(),
       below: z.coerce.number().min(1).max(100).optional(),
@@ -67,7 +68,7 @@ router.get(
 router.get(
   '/training',
   asyncHandler(async (req, res) => {
-    allow(req.user!.role, 'DIRECTOR', 'HOD', 'COACH');
+    allow(req.user!.role, 'DIRECTOR', 'ADMIN', 'HOD', 'COACH');
     const q = z.object({ format, sportId: z.string().uuid().optional(), from: z.coerce.date().optional(), to: z.coerce.date().optional() }).parse(req.query);
     const to = q.to ?? new Date();
     const from = q.from ?? new Date(to.getTime() - 30 * DAY_MS);
@@ -153,7 +154,7 @@ router.get(
 router.get(
   '/competitions',
   asyncHandler(async (req, res) => {
-    allow(req.user!.role, 'DIRECTOR', 'HOD');
+    allow(req.user!.role, 'DIRECTOR', 'ADMIN', 'HOD');
     const q = filterSchema.extend({ format }).parse(req.query);
     const { rows } = await loadRows(req.user!, q);
     const list = medalRows(rows, q).map(flat);
@@ -216,4 +217,15 @@ router.get(
   }),
 );
 
+router.get('/analytics',asyncHandler(async(req,res)=>{
+  const filters = analyticsFilters.parse(req.query);
+  const result = await analytics(req.user!,filters);
+  res.setHeader('Cache-Control','private, no-store');
+  if(req.query.format){
+    const key=z.string().parse(req.query.table);
+    if(!Object.hasOwn(result.tables,key)) throw forbidden();
+    return deliver(req,res,key,format.parse(req.query.format),result.tables[key],filters);
+  }
+  res.json(result);
+}));
 export default router;

@@ -7,31 +7,41 @@ import { z } from 'zod';
 import type { User } from '@prisma/client';
 import { env, isProd } from '../../config/env';
 import { audit } from '../../lib/audit';
-import { unauthorized } from '../../lib/errors';
+import { unauthorized, HttpError, badRequest } from '../../lib/errors';
 import { prisma } from '../../lib/prisma';
 import { asyncHandler, authenticate } from '../../middleware/auth';
 
+import recovery from './recovery';
 const router = Router();
+router.use(recovery);
 const COOKIE = 'refresh_token';
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 20,
+  skipSuccessfulRequests: true,
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: { code: 'RATE_LIMITED', message: 'Too many attempts, try again later' } },
 });
 
 async function issueTokens(user: User, res: Response) {
-  const accessToken = jwt.sign({ role: user.role }, env.JWT_ACCESS_SECRET, {
+  const accessToken = jwt.sign({ role: user.role, version: user.sessionVersion }, env.JWT_ACCESS_SECRET, {
     subject: user.id,
     expiresIn: env.ACCESS_TOKEN_TTL as jwt.SignOptions['expiresIn'],
   });
   const refresh = randomBytes(48).toString('base64url');
   const maxAge = env.REFRESH_TOKEN_DAYS * 24 * 60 * 60 * 1000;
-  await prisma.refreshToken.create({
-    data: { userId: user.id, tokenHash: sha256(refresh), expiresAt: new Date(Date.now() + maxAge) },
+  await prisma.$transaction(async tx => {
+    // Serialize issuance with password resets and account deactivation.
+    const current = await tx.$queryRaw<{id:string}[]>`SELECT id FROM "User"
+      WHERE id = ${user.id} AND "sessionVersion" = ${user.sessionVersion}
+      AND status='ACTIVE' AND "temporaryUntil" IS NULL FOR UPDATE`;
+    if (!current.length) throw unauthorized('Please sign in again');
+    await tx.refreshToken.create({
+      data: { userId: user.id, tokenHash: sha256(refresh), expiresAt: new Date(Date.now() + maxAge) },
+    });
   });
   res.cookie(COOKIE, refresh, {
     httpOnly: true,
@@ -60,6 +70,22 @@ router.post(
       throw unauthorized('Invalid email or password');
     }
 
+    if (user.temporaryUntil) {
+      if (user.temporaryUntil <= new Date()) throw unauthorized('Temporary password expired. Request a reset.');
+      if (!req.body.newPassword) throw new HttpError(403, 'CHANGE_PASSWORD', 'Choose your own password to continue.');
+      const next = z.string().min(12).max(128).parse(req.body.newPassword);
+      if (next === password || next.trim().length < 12) throw badRequest('Choose a different password with at least 12 characters.');
+      const passwordHash = await argon2.hash(next);
+      await prisma.$transaction(async tx => {
+        const changed = await tx.user.updateMany({
+          where: { id: user.id, sessionVersion: user.sessionVersion, temporaryUntil: { gt: new Date() }, status: 'ACTIVE' },
+          data: { passwordHash, temporaryUntil: null, sessionVersion: { increment: 1 } },
+        });
+        if (!changed.count) throw unauthorized('Temporary password no longer valid.');
+        await audit(tx, { actorId: user.id, action: 'auth.password_setup', req });
+      });
+      user.sessionVersion++;
+    }
     const accessToken = await issueTokens(user, res);
     await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
     await audit(prisma, { actorId: user.id, action: 'auth.login', req });
@@ -86,7 +112,7 @@ router.post(
     if (stored.expiresAt < new Date()) throw unauthorized('Refresh token expired');
 
     const user = await prisma.user.findUnique({ where: { id: stored.userId } });
-    if (!user || user.status !== 'ACTIVE') throw unauthorized('Account is not active');
+    if (!user || user.temporaryUntil || user.status !== 'ACTIVE') throw unauthorized('Account is not active');
 
     await prisma.refreshToken.update({ where: { id: stored.id }, data: { revokedAt: new Date() } });
     const accessToken = await issueTokens(user, res);

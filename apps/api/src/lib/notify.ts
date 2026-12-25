@@ -1,4 +1,5 @@
 import type { NotificationType } from '@prisma/client';
+import { enqueue } from './mail';
 import type { Db } from './db';
 
 export async function notifyMany(
@@ -8,4 +9,5 @@ export async function notifyMany(
 ) {
   if (!userIds.length) return;
   await db.notification.createMany({ data: userIds.map((userId) => ({ userId, ...n })) });
+  await enqueue(db, userIds, n.type);
 }

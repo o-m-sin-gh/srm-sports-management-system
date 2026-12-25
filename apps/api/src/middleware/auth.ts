@@ -1,3 +1,4 @@
+import { prisma } from '../lib/prisma';
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import type { Role } from '@prisma/client';
@@ -11,18 +12,25 @@ export const asyncHandler =
     fn(req, res, next).catch(next);
   };
 
-export const authenticate: RequestHandler = (req, _res, next) => {
+export const authenticate = asyncHandler(async (req, _res, next) => {
   const header = req.headers.authorization;
   if (!header?.startsWith('Bearer ')) throw unauthorized();
+  let p: jwt.JwtPayload;
   try {
-    const p = jwt.verify(header.slice(7), env.JWT_ACCESS_SECRET) as jwt.JwtPayload;
+    p = jwt.verify(header.slice(7), env.JWT_ACCESS_SECRET) as jwt.JwtPayload;
     if (!p.sub || !p.role) throw unauthorized();
-    req.user = { id: p.sub, role: p.role as Role };
-    next();
+
   } catch {
     throw unauthorized('Invalid or expired token');
   }
-};
+  const current = await prisma.user.findUnique({
+    where: { id: p.sub }, select: { role: true, status: true, sessionVersion: true, temporaryUntil: true },
+  });
+  if (!current || current.status !== 'ACTIVE' || current.temporaryUntil || current.role !== p.role ||
+      current.sessionVersion !== (p.version ?? 0)) throw unauthorized('Session expired. Sign in again.');
+  req.user = { id: p.sub, role: current.role };
+  next();
+});
 
 export const requireRole =
   (...roles: Role[]): RequestHandler =>

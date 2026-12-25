@@ -12,6 +12,7 @@ datasource db {
 // ───────────── Enums ─────────────
 
 enum Role {
+  ADMIN
   STUDENT
   COACH
   GYM_TRAINER
@@ -111,10 +112,28 @@ enum NotificationType {
 
 // ───────────── Identity & access ─────────────
 
+model EmailJob {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      String
+  version   Int
+  createdAt DateTime  @default(now())
+  due       DateTime? @default(now())
+  attempts  Int       @default(0)
+  sentAt    DateTime?
+
+  @@index([due])
+  @@index([userId, kind, createdAt])
+}
+
 model User {
+  emailJobs EmailJob[]
   id           String     @id @default(uuid())
   email        String     @unique
   passwordHash String
+  temporaryUntil DateTime?
+  sessionVersion Int @default(0)
   fullName     String
   phone        String?
   role         Role
@@ -129,6 +148,7 @@ model User {
   refreshTokens RefreshToken[]
   notifications Notification[]
   auditLogs    AuditLog[]
+  imports      ImportBatch[]
 
   @@index([role, status])
 }
@@ -152,6 +172,7 @@ model StudentProfile {
   program      String
   department   String
   yearOfStudy  Int
+  section      String?
   gender       String?
   dateOfBirth  DateTime?
   bloodGroup   String?
@@ -170,6 +191,7 @@ model StaffProfile {
   id         String @id @default(uuid())
   userId     String @unique
   employeeId String @unique
+  department  String?
   designation String?
   user       User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -558,4 +580,33 @@ model CompetitionPhoto {
   uploadedById String
   createdAt DateTime @default(now())
   @@index([competitionId, createdAt])
+}
+
+model Department {
+  name String @id
+  active Boolean @default(true)
+}
+
+model ImportBatch {
+  id String @id @default(uuid())
+  actorId String
+  actor User @relation(fields: [actorId], references: [id])
+  fileName String
+  kind String
+  createdAt DateTime @default(now())
+  created Int
+  updated Int
+  rejected Int
+  records ImportRecord[]
+  @@index([actorId, createdAt])
+}
+
+model ImportRecord {
+  batchId String
+  batch ImportBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  row Int
+  identifier String
+  result String
+  message String
+  @@id([batchId, row])
 }

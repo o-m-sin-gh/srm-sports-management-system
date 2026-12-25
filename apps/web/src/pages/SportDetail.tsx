@@ -10,6 +10,7 @@ import type { EnrollmentStatus, Paged, RosterEnrollment, SessionSummary, SportDe
 type Tab = 'sessions' | 'athletes' | 'coaches';
 
 function SessionsTab({ sport }: { sport: Sport }) {
+  const canSchedule = useAuth().user?.role !== 'ADMIN' && sport.canManage;
   const [when, setWhen] = useState<'upcoming' | 'past'>('upcoming');
   const q = useQuery({
     queryKey: ['sessions', { sportId: sport.id, when }],
@@ -30,10 +31,10 @@ function SessionsTab({ sport }: { sport: Sport }) {
             </button>
           ))}
         </div>
-        {sport.canManage && sport.isActive && <Link to={`/sessions/new?sportId=${sport.id}`}><Button>Schedule session</Button></Link>}
+        {canSchedule && sport.isActive && <Link to={`/sessions/new?sportId=${sport.id}`}><Button>Schedule session</Button></Link>}
       </div>
       {q.isLoading ? <Loading /> : q.isError ? <ErrorNote error={q.error} /> : !q.data?.items.length ? (
-        <Empty title={when === 'upcoming' ? 'No upcoming sessions' : 'No past sessions'}>{when === 'upcoming' && sport.canManage ? 'Schedule a session to start taking attendance.' : undefined}</Empty>
+        <Empty title={when === 'upcoming' ? 'No upcoming sessions' : 'No past sessions'}>{when === 'upcoming' && canSchedule ? 'Schedule a session to start taking attendance.' : undefined}</Empty>
       ) : (
         <ul className="divide-y divide-line rounded-lg border border-line bg-white">
           {q.data.items.map((s) => (

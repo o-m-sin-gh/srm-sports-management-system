@@ -3,6 +3,9 @@ import { z } from 'zod';
 
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  MAIL_MODE: z.enum(['off', 'preview', 'resend']).optional(),
+  MAIL_FROM: z.string().email().optional(),
+  RESEND_API_KEY: z.string().min(1).optional(),
   PORT: z.coerce.number().default(4000),
   DATABASE_URL: z.string().min(1),
   JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must be at least 32 characters'),
@@ -24,6 +27,10 @@ const schema = z.object({
 }).superRefine((e, ctx) => {
   if (e.APPROVAL_SIGNATURE_PATH && !e.APPROVAL_DIRECTOR_EMAIL)
     ctx.addIssue({ code: 'custom', message: 'Set APPROVAL_DIRECTOR_EMAIL for the signature' });
+  if (e.NODE_ENV === 'production' && e.MAIL_MODE === 'preview')
+    ctx.addIssue({code:'custom',message:'Mail preview is restricted to local development'});
+  if (e.MAIL_MODE === 'resend' && (!e.RESEND_API_KEY || !e.MAIL_FROM || !e.PUBLIC_WEB_URL?.startsWith('https://')))
+    ctx.addIssue({code:'custom',message:'Resend needs RESEND_API_KEY, MAIL_FROM and HTTPS PUBLIC_WEB_URL'});
   if (e.STORAGE_DRIVER !== 's3') return;
   for (const k of ['S3_BUCKET', 'S3_ACCESS_KEY', 'S3_SECRET_KEY'] as const) {
     if (!e[k]) ctx.addIssue({ code: 'custom', path: [k], message: `${k} is required when STORAGE_DRIVER=s3` });

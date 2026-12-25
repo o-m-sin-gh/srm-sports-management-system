@@ -19,7 +19,7 @@ export const ACTION_LABEL: Record<DirectorAction, string> = {
   APPROVE: 'Approved', DECLINE: 'Declined', CALL_FOR_MEETING: 'Meeting requested', CUSTOM_RESPONSE: 'Response sent',
 };
 export const ROLE_LABEL: Record<Role, string> = {
-  STUDENT: 'Student', COACH: 'Coach', GYM_TRAINER: 'Gym trainer', HOD: 'HOD', DIRECTOR: 'Director of Sports',
+  ADMIN: 'Administrator', STUDENT: 'Student', COACH: 'Coach', GYM_TRAINER: 'Gym trainer', HOD: 'HOD', DIRECTOR: 'Director of Sports',
 };
 export const OPEN_STATUSES: ApplicationStatus[] = ['SUBMITTED', 'UNDER_REVIEW', 'MEETING_REQUESTED', 'CUSTOM_RESPONSE'];
 

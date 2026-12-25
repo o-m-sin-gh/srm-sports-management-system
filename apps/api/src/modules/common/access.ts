@@ -24,6 +24,7 @@ const currentEnrolment = { status: 'ACTIVE' as const, academicYear: { isCurrent:
  */
 export async function sportAccess(user: U, sportId: string): Promise<SportAccess> {
   switch (user.role) {
+    case 'ADMIN':
     case 'DIRECTOR':
       return { read: true, write: true };
     case 'COACH': {
@@ -56,6 +57,7 @@ export async function requireSport(user: U, sportId: string, need: 'read' | 'wri
 /** Sport ids the user may read; null means every sport. */
 export async function visibleSportIds(user: U): Promise<string[] | null> {
   switch (user.role) {
+    case 'ADMIN':
     case 'DIRECTOR':
       return null;
     case 'COACH':

@@ -1,7 +1,8 @@
+import { ApiError } from '../lib/api';
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail } from 'lucide-react';
 import { Lanes, ThemeSwitch, useAppearance } from '../components/Appearance';
 import { useState, type FormEvent } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { Button, ErrorNote, Field, inputCls } from '../components/ui';
 
@@ -12,6 +13,9 @@ export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<unknown>(null);
+  const [setup,setSetup] = useState(false);
+  const [next,setNext] = useState('');
+  const [confirm,setConfirm] = useState('');
   const [busy, setBusy] = useState(false);
 
   if (user) return <Navigate to="/" replace />;
@@ -20,8 +24,27 @@ export default function Login() {
     e.preventDefault();
     setBusy(true);
     setError(null);
-    try { await signIn(email, password); } catch (err) { setError(err); } finally { setBusy(false); }
+    try {
+      if (setup && (next !== confirm || next.trim().length < 12 || next === password))
+        throw new Error('Enter the same new password twice. Use at least 12 characters and avoid the temporary password.');
+      await signIn(email,password,setup?next:undefined);
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'CHANGE_PASSWORD') setSetup(true);
+      else setError(err);
+    } finally { setBusy(false); }
   }
+
+  if (setup) return <main className="mx-auto max-w-md px-5 py-16">
+    <form className="space-y-5 rounded-xl border border-line bg-white p-6" onSubmit={submit}>
+      <h1 className="text-3xl">Set your password</h1>
+      <p>{email} · Choose at least 12 characters.</p>
+      <Field label="New password"><input type="password" className={inputCls} autoComplete="new-password" required minLength={12} maxLength={128} value={next} onChange={e=>setNext(e.target.value)}/></Field>
+      <Field label="Confirm password"><input type="password" className={inputCls} autoComplete="new-password" required value={confirm} onChange={e=>setConfirm(e.target.value)}/></Field>
+      {!!error && <ErrorNote error={error}/>}
+      <Button disabled={busy}>Set password and sign in</Button>
+      <Button type="button" variant="ghost" disabled={busy} onClick={()=>{setSetup(false);setNext('');setConfirm('');setPassword('');setError(null);}}>Cancel</Button>
+    </form>
+  </main>;
 
   if (modern) return <main className="login-screen">
     <section className="login-poster" aria-label="SRM Sports">
@@ -42,6 +65,7 @@ export default function Login() {
         <div className="login-input"><LockKeyhole/><input id="password" type={visible ? 'text' : 'password'} autoComplete="current-password" required placeholder="••••••••" value={password} onChange={e=>setPassword(e.target.value)} />
           <button type="button" aria-label={visible ? 'Hide password' : 'Show password'} onClick={()=>setVisible(!visible)}>{visible ? <EyeOff/> : <Eye/>}</button>
         </div>
+        <Link className="block text-right text-sm font-medium text-blue-700 mt-3" to="/forgot-password">Forgot password?</Link>
         <button className="sign-in" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'} <ArrowRight size={21}/></button>
         <footer>SRM IST &nbsp; • &nbsp; Kattankulathur<br/><ThemeSwitch/></footer>
       </form>
@@ -75,6 +99,7 @@ export default function Login() {
           <Field label="Password">
             <input className={inputCls} type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
           </Field>
+          <Link className="block text-right text-sm text-blue-700" to="/forgot-password">Forgot password?</Link>
           <Button type="submit" disabled={busy} className="w-full">{busy ? 'Signing in…' : 'Sign in'}</Button>
           <ThemeSwitch />
           {import.meta.env.DEV && (

@@ -31,7 +31,7 @@ It is database-driven, with a real backend, persistent data and per-role permiss
 
 ## 1. Project status
 
-All five roles (Student, Coach, Gym Trainer, HOD, Director of Sports) have working areas, API and web.
+All six roles (Student, Coach, Gym Trainer, HOD, Administrator, Director of Sports) have API and web access. See the [Phase 1 review guide](PHASE1_REVIEW.md) for delegated administration and Excel imports.
 
 **Verified so far**
 - The API and the web app type-check with no errors, and the web app builds, including from a clean copy of the zip.
@@ -189,6 +189,7 @@ Password for all: `ChangeMe@123` (set by `SEED_PASSWORD`).
 | Email | Role | Notes |
 |---|---|---|
 | `director@srmsports.test` | Director of Sports | sees everything |
+| `admin@srmsports.test` | Administrator | manages everyday operations and imports |
 | `hod@srmsports.test` | HOD | scope: Cricket and Football |
 | `coach@srmsports.test` | Coach | assigned to Cricket |
 | `trainer@srmsports.test` | Gym Trainer | owns the sample exercises and plan |

@@ -1,0 +1,106 @@
+.administration {
+  display: grid;
+  gap: 16px;
+  margin: 14px 0 24px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  font-size: 14px;
+}
+.admin-box {
+  padding: clamp(14px, 2vw, 26px);
+  border: 1px solid #d9e3f1;
+  border-radius: 16px;
+  background: white;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.admin-box > * + * {
+  margin-top: 14px;
+}
+.administration h2 {
+  font-size: 1.2rem;
+}
+.administration p,
+.administration small {
+  color: #50617a;
+}
+.administration summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.administration .actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.administration a {
+  color: #074dbc;
+  font-weight: 700;
+}
+.administration .actions a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: 10px;
+  padding: 10px 13px;
+  background: #e4eeff;
+}
+.administration .actions a:hover {
+  background: #d2e2ff;
+}
+.administration .actions a.chosen {
+  color: white;
+  background: #064de2;
+}
+.admin-fields,
+.admin-stats {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+}
+.admin-stats {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
+}
+.admin-stats div {
+  padding: 16px;
+  border: 1px solid #d9e3f1;
+  border-radius: 14px;
+  background: white;
+}
+.admin-stats strong {
+  display: block;
+  color: #074dbc;
+  font-size: 1.65rem;
+}
+.administration table {
+  width: 100%;
+  min-width: 650px;
+  font-size: 13px;
+  text-align: left;
+}
+.administration :is(td, th) {
+  padding: 12px 10px;
+  border-bottom: 1px solid #e2e9f5;
+  min-width: 76px;
+  max-width: 320px;
+}
+.administration td:first-child,
+.administration th:first-child {
+  min-width: 38px;
+}
+.administration th {
+  background: #f4f7fc;
+}
+.administration input[type='checkbox'] {
+  height: 16px;
+  width: 16px;
+  vertical-align: middle;
+}
+.administration code {
+  color: #081d44;
+  font-size: 14px;
+}
+.administration input[type='file'] {
+  max-width: 100%;
+}

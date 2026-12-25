@@ -65,7 +65,7 @@
 .modern .mast img { width:36%; height:auto; margin:0 }
 .modern .mast p:first-of-type { max-width:4em; font-size:clamp(23px,1.95vw,34px) }
 .modern .mast p:last-child,.modern .side-bottom p { display:none }
-.modern .side nav { min-height:fit-content; padding:0 10px; z-index:1 }
+.modern .side nav { min-height:0; padding:0 10px; z-index:1 }
 .modern .side nav a { color:#f5f8ff; font-size:clamp(14px,1.04vw,18px); border-radius:10px; padding:clamp(10px,1.25vh,16px) 15px; gap:14px }
 .modern .side nav a[aria-current] { background:linear-gradient(110deg,#0052ec,#0965ff); box-shadow:0 5px 16px #003e9b55; font-weight:700 }
 .modern .side nav svg { width:22px; height:22px; stroke-width:1.8 }
@@ -195,3 +195,12 @@
   .modern .side-bottom { display:flex; align-items:center; justify-content:space-between; gap:14px }
   .modern .side-bottom>div { margin:0 }
 }
+
+.section-links { display:flex; flex-wrap:wrap; gap:4px; border-bottom:1px solid #d7e2f1; margin-bottom:20px }
+.section-links a { padding:10px 13px; font-size:14px; font-weight:600; color:#49617e; border-bottom:3px solid transparent }
+.section-links a:hover { background:#edf4ff }
+.section-links [aria-current] { color:#074ec9; border-color:currentColor }
+.portal .alert-link { display:inline-flex }
+.portal { --gap:clamp(14px,1.25vw,24px); --border:#d9e3f1; --navy:#061b3d }
+@media(max-width:767px){ .section-links a { padding:8px; font-size:13px } }
+@media print { .section-links {display:none} }

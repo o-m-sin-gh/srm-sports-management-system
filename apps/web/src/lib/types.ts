@@ -1,4 +1,4 @@
-export type Role = 'STUDENT' | 'COACH' | 'GYM_TRAINER' | 'HOD' | 'DIRECTOR';
+export type Role = 'ADMIN' | 'STUDENT' | 'COACH' | 'GYM_TRAINER' | 'HOD' | 'DIRECTOR';
 export type ApplicationStatus =
   | 'SUBMITTED' | 'UNDER_REVIEW' | 'APPROVED' | 'DECLINED'
   | 'MEETING_REQUESTED' | 'CUSTOM_RESPONSE' | 'WITHDRAWN';
